@@ -3,10 +3,10 @@
 SET XACT_ABORT ON;
 BEGIN TRANSACTION;
 
-DECLARE @OwnerEmail nvarchar(254) = N'anastasiia.alieksieieva.pz.2024@lpnu.ua';
-DECLARE @ReaderEmail nvarchar(254) = N'na8814733@gmail.com';
-DECLARE @OwnerId int = (SELECT UserId FROM dbo.Users WHERE Email = @OwnerEmail);
-DECLARE @ReaderId int = (SELECT UserId FROM dbo.Users WHERE Email = @ReaderEmail);
+DECLARE @OwnerSubject nvarchar(200) = NULL;
+DECLARE @ParticipantSubject nvarchar(200) = NULL;
+DECLARE @OwnerId int = (SELECT UserId FROM dbo.Users WHERE Auth0Subject = @OwnerSubject);
+DECLARE @ParticipantId int = (SELECT UserId FROM dbo.Users WHERE Auth0Subject = @ParticipantSubject);
 DECLARE @Lviv nvarchar(200) = NCHAR(1051) + NCHAR(1100) + NCHAR(1074) + NCHAR(1110) + NCHAR(1074);
 DECLARE @AirportTitle nvarchar(150) =
     NCHAR(1058) + NCHAR(1077) + NCHAR(1089) + NCHAR(1090) + NCHAR(1086) + NCHAR(1074) + NCHAR(1080) + NCHAR(1081) + N' ' +
@@ -14,14 +14,16 @@ DECLARE @AirportTitle nvarchar(150) =
     NCHAR(1084) + NCHAR(1072) + NCHAR(1088) + NCHAR(1096) + NCHAR(1088) + NCHAR(1091) + NCHAR(1090);
 DECLARE @FlightTypeId int;
 
-IF @OwnerId IS NULL OR @ReaderId IS NULL
+IF @OwnerId IS NULL OR @ParticipantId IS NULL OR @OwnerId = @ParticipantId
     THROW 50010, 'Expected test users were not found in dbo.Users.', 1;
 
-IF NOT EXISTS (SELECT 1 FROM dbo.Trips WHERE TripId = 1)
-    THROW 50011, 'TripId 1 was not found.', 1;
+-- Create a dedicated fixture trip instead of changing an existing owner.
+IF NOT EXISTS (SELECT 1 FROM dbo.Trips WHERE TripName = N'Collection Primary Lviv' AND OwnerId = @OwnerId)
+    INSERT dbo.Trips (OwnerId, TripCategoryId, TripName, Destination, StartDate, EndDate)
+    VALUES (@OwnerId, 1, N'Collection Primary Lviv', @Lviv, '2026-10-01', '2026-10-07');
 
--- Trip 1 is the target for the itinerary and member collection examples.
-UPDATE dbo.Trips SET OwnerId = @OwnerId WHERE TripId = 1;
+DECLARE @FixtureTripId int = (SELECT MIN(TripId) FROM dbo.Trips
+    WHERE TripName = N'Collection Primary Lviv' AND OwnerId = @OwnerId);
 
 -- Add two more Lviv trips so the pageSize=5 example has a second page.
 IF NOT EXISTS (SELECT 1 FROM dbo.Trips WHERE TripName = N'Collection Pagination Lviv A' AND OwnerId = @OwnerId)
@@ -47,7 +49,7 @@ WHERE Name = N'Flight';
 INSERT dbo.ItineraryItems
     (TripId, ItineraryItemTypeId, Title, Description, StartDateTime, EndDateTime, Address, Latitude, Longitude)
 SELECT
-    1,
+    @FixtureTripId,
     @FlightTypeId,
     CONCAT(@AirportTitle, N' ', n),
     N'Test stop for itinerary filtering and pagination.',
@@ -60,47 +62,44 @@ FROM NumberedStops
 WHERE NOT EXISTS
 (
     SELECT 1 FROM dbo.ItineraryItems i
-    WHERE i.TripId = 1 AND i.ItineraryItemTypeId = @FlightTypeId AND i.Title = CONCAT(@AirportTitle, N' ', n)
+    WHERE i.TripId = @FixtureTripId AND i.ItineraryItemTypeId = @FlightTypeId AND i.Title = CONCAT(@AirportTitle, N' ', n)
 );
 
--- Make Anastasiia the owner (not a member of her own trip); demote the former
--- demo owner by removing only that stale membership from the transferred trip.
-DELETE dbo.TripMembers WHERE TripId = 1 AND UserId IN (@OwnerId, 1) AND UserId <> @ReaderId;
-
--- Keep the reader account as TripReader on every trip in this test set.
 DECLARE @TestTrips TABLE (TripId int PRIMARY KEY);
-INSERT @TestTrips (TripId) VALUES (1);
 INSERT @TestTrips (TripId)
 SELECT TripId FROM dbo.Trips
-WHERE OwnerId = @OwnerId
-  AND (Destination = @Lviv OR TripName IN (N'Collection Pagination Lviv A', N'Collection Pagination Lviv B'));
-
-UPDATE tm SET Role = N'TripReader'
-FROM dbo.TripMembers tm
-JOIN @TestTrips t ON t.TripId = tm.TripId
-WHERE tm.UserId = @ReaderId;
+WHERE OwnerId = @OwnerId AND TripName IN
+    (N'Collection Primary Lviv', N'Collection Pagination Lviv A', N'Collection Pagination Lviv B');
 
 INSERT dbo.TripMembers (TripId, UserId, Role)
-SELECT t.TripId, @ReaderId, N'TripReader'
+SELECT t.TripId, u.UserId, u.Role
 FROM @TestTrips t
-WHERE NOT EXISTS
-(
-    SELECT 1 FROM dbo.TripMembers tm WHERE tm.TripId = t.TripId AND tm.UserId = @ReaderId
+CROSS JOIN (VALUES (@OwnerId, N'Owner'), (@ParticipantId, N'Participant')) u(UserId, Role)
+WHERE NOT EXISTS (
+    SELECT 1 FROM dbo.TripMembers m WHERE m.TripId = t.TripId AND m.UserId = u.UserId
 );
+
+INSERT dbo.Routes (TripId, OwnerId, Name, Description, IsShared)
+SELECT t.TripId, t.OwnerId, t.TripName, t.Description, 0
+FROM dbo.Trips t JOIN @TestTrips f ON f.TripId = t.TripId
+WHERE NOT EXISTS (SELECT 1 FROM dbo.Routes r WHERE r.TripId = t.TripId);
 
 COMMIT TRANSACTION;
 
+-- Use this ID as FIXTURE_TRIP_ID in the k6 load test.
+SELECT @FixtureTripId AS FixtureTripId;
+
 -- Show the records to verify after execution.
 SELECT t.TripId, t.TripName, t.Destination, t.OwnerId, owner.Email AS OwnerEmail,
-       reader.Email AS ReaderEmail, tm.Role AS ReaderRole
+       participant.Email AS ParticipantEmail, tm.Role AS ParticipantRole
 FROM @TestTrips testTrip
 JOIN dbo.Trips t ON t.TripId = testTrip.TripId
 JOIN dbo.Users owner ON owner.UserId = t.OwnerId
-JOIN dbo.TripMembers tm ON tm.TripId = t.TripId AND tm.UserId = @ReaderId
-JOIN dbo.Users reader ON reader.UserId = tm.UserId
+JOIN dbo.TripMembers tm ON tm.TripId = t.TripId AND tm.UserId = @ParticipantId
+JOIN dbo.Users participant ON participant.UserId = tm.UserId
 ORDER BY t.TripId;
 
 SELECT COUNT(*) AS MatchingAirportFlights
 FROM dbo.ItineraryItems i
 JOIN dbo.ItineraryItemTypes type ON type.ItineraryItemTypeId = i.ItineraryItemTypeId
-WHERE i.TripId = 1 AND type.Name = N'Flight' AND i.Title LIKE N'%' + @AirportTitle + N'%';
+WHERE i.TripId = @FixtureTripId AND type.Name = N'Flight' AND i.Title LIKE N'%' + @AirportTitle + N'%';

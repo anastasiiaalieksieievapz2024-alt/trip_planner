@@ -11,7 +11,12 @@ public sealed class KpzDbContext(DbContextOptions<KpzDbContext> options) : DbCon
     // DbSet надає доступ до користувачів і поїздок через LINQ-запити EF Core.
     public DbSet<User> Users => Set<User>();
     public DbSet<Trip> Trips => Set<Trip>();
+    public DbSet<Route> Routes => Set<Route>();
+    public DbSet<RoutePoint> RoutePoints => Set<RoutePoint>();
     public DbSet<TripMember> TripMembers => Set<TripMember>();
+    public DbSet<TripComment> TripComments => Set<TripComment>();
+    public DbSet<RouteComment> RouteComments => Set<RouteComment>();
+    public DbSet<ItineraryItemComment> ItineraryItemComments => Set<ItineraryItemComment>();
     public DbSet<ItineraryItem> ItineraryItems => Set<ItineraryItem>();
     public DbSet<Booking> Bookings => Set<Booking>();
     public DbSet<TripDocument> TripDocuments => Set<TripDocument>();

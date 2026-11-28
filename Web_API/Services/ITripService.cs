@@ -16,12 +16,6 @@ public interface ITripService
         int tripId,
         CancellationToken cancellationToken);
 
-    Task<PagedResult<ItineraryItemReadDto>?> GetItineraryAsync(
-        ClaimsPrincipal user,
-        int tripId,
-        ItineraryCollectionQuery query,
-        CancellationToken cancellationToken);
-
     Task<TripCreationResult> CreateTripAsync(
         ClaimsPrincipal user,
         CreateTripDto request,

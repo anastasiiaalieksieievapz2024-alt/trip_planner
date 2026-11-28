@@ -9,22 +9,15 @@ using Web_API.Mappings;
 namespace Web_API.Services;
 
 /// <summary>Реалізує бізнес-правила читання, авторизації та створення поїздок.</summary>
-public sealed class TripService(KpzDbContext db) : ITripService
+public sealed class TripService(KpzDbContext db, PlannerAccess access) : ITripService
 {
     public async Task<PagedResult<TripReadDto>> GetTripsAsync(
         ClaimsPrincipal user,
         TripCollectionQuery query,
         CancellationToken cancellationToken)
     {
-        var userId = await ResolvePlannerUserIdAsync(user, cancellationToken);
-        if (userId is null)
-        {
-            return new PagedResult<TripReadDto>(Array.Empty<TripReadDto>(), query.Page, query.PageSize, 0, 0);
-        }
-
-        IQueryable<Trip> trips = db.Trips.AsNoTracking()
-            .Where(trip => trip.OwnerId == userId.Value || db.TripMembers.Any(member =>
-                member.TripId == trip.TripId && member.UserId == userId.Value));
+        var userId = await access.UserIdAsync(user, cancellationToken);
+        var trips = PlannerAccess.VisibleTrips(db.Trips.AsNoTracking(), userId);
 
         if (!string.IsNullOrWhiteSpace(query.Destination))
             trips = trips.Where(trip => trip.Destination.Contains(query.Destination));
@@ -53,7 +46,8 @@ public sealed class TripService(KpzDbContext db) : ITripService
                 trip.EndDate,
                 trip.Description,
                 trip.TripCategoryId,
-                trip.Category.Name))
+                trip.Category.Name,
+                trip.Route == null ? null : trip.Route.RouteId, trip.SourceRouteId, trip.IsPublic))
             .ToListAsync(cancellationToken);
         var totalPages = (int)Math.Ceiling(totalCount / (double)query.PageSize);
         return new PagedResult<TripReadDto>(items, query.Page, query.PageSize, totalCount, totalPages);
@@ -64,15 +58,10 @@ public sealed class TripService(KpzDbContext db) : ITripService
         int tripId,
         CancellationToken cancellationToken)
     {
-        var email = PlannerClaims.GetEmail(user);
-        if (email is null)
-        {
+        if (await access.FindTripAsync(user, tripId, TripOperation.Read, cancellationToken) is null)
             return null;
-        }
 
-        return await db.Trips.AsNoTracking()
-            .Where(trip => trip.TripId == tripId &&
-                (trip.Owner.Email == email || trip.Members.Any(member => member.User.Email == email)))
+        return await db.Trips.AsNoTracking().Where(trip => trip.TripId == tripId)
             .Select(trip => new TripReadDto(
                 trip.TripId,
                 trip.TripName,
@@ -81,94 +70,9 @@ public sealed class TripService(KpzDbContext db) : ITripService
                 trip.EndDate,
                 trip.Description,
                 trip.TripCategoryId,
-                trip.Category.Name))
+                trip.Category.Name,
+                trip.Route == null ? null : trip.Route.RouteId, trip.SourceRouteId, trip.IsPublic))
             .SingleOrDefaultAsync(cancellationToken);
-    }
-
-    public async Task<PagedResult<ItineraryItemReadDto>?> GetItineraryAsync(
-        ClaimsPrincipal user,
-        int tripId,
-        ItineraryCollectionQuery query,
-        CancellationToken cancellationToken)
-    {
-        var email = PlannerClaims.GetEmail(user);
-        if (email is null)
-        {
-            return null;
-        }
-
-        var canRead = await db.Trips.AsNoTracking().AnyAsync(trip =>
-            trip.TripId == tripId &&
-            (trip.Owner.Email == email || trip.Members.Any(member => member.User.Email == email)),
-            cancellationToken);
-        if (!canRead)
-        {
-            return null;
-        }
-
-        IQueryable<ItineraryItem> itinerary = db.ItineraryItems.AsNoTracking()
-            .Where(item => item.TripId == tripId);
-        if (!string.IsNullOrWhiteSpace(query.Title)) itinerary = itinerary.Where(item => item.Title.Contains(query.Title));
-        if (!string.IsNullOrWhiteSpace(query.Type)) itinerary = itinerary.Where(item => item.Type.Name.Contains(query.Type));
-        if (query.From.HasValue) itinerary = itinerary.Where(item => item.StartDateTime >= query.From.Value);
-        if (query.To.HasValue) itinerary = itinerary.Where(item => item.StartDateTime <= query.To.Value);
-
-        var totalCount = await itinerary.CountAsync(cancellationToken);
-        var descending = query.SortOrder == "desc";
-        var orderedItems = query.SortBy.ToLowerInvariant() switch
-        {
-            "enddatetime" => descending ? itinerary.OrderByDescending(item => item.EndDateTime) : itinerary.OrderBy(item => item.EndDateTime),
-            "title" => descending ? itinerary.OrderByDescending(item => item.Title) : itinerary.OrderBy(item => item.Title),
-            "type" => descending ? itinerary.OrderByDescending(item => item.Type.Name) : itinerary.OrderBy(item => item.Type.Name),
-            _ => descending ? itinerary.OrderByDescending(item => item.StartDateTime) : itinerary.OrderBy(item => item.StartDateTime)
-        };
-
-        var stops = await orderedItems.ThenBy(item => item.ItemId)
-            .Skip((query.Page - 1) * query.PageSize)
-            .Take(query.PageSize)
-            .Select(item => new StopData(
-                item.ItemId,
-                item.Type.Name,
-                item.Title,
-                item.Description,
-                item.StartDateTime,
-                item.EndDateTime,
-                item.Address,
-                item.Latitude,
-                item.Longitude))
-            .ToListAsync(cancellationToken);
-
-        var itemIds = stops.Select(stop => stop.ItemId).ToArray();
-        var bookings = await db.Bookings.AsNoTracking()
-            .Where(booking => itemIds.Contains(booking.ItemId))
-            .OrderBy(booking => booking.BookingNumber)
-            .Select(booking => new BookingConfirmation(
-                booking.ItemId,
-                booking.BookingNumber,
-                booking.Provider,
-                booking.Status,
-                booking.Price,
-                booking.ConfirmationDetails))
-            .ToListAsync(cancellationToken);
-
-        var bookingsByItem = bookings.GroupBy(booking => booking.ItemId)
-            .ToDictionary(group => group.Key,
-                group => (IReadOnlyList<BookingConfirmation>)group.ToList());
-
-        var items = stops.Select(stop => new ItineraryItemReadDto(
-            stop.ItemId,
-            stop.Type,
-            stop.Title,
-            stop.Description,
-            stop.StartDateTime,
-            stop.EndDateTime,
-            stop.Address,
-            stop.Latitude,
-            stop.Longitude,
-            bookingsByItem.GetValueOrDefault(stop.ItemId, Array.Empty<BookingConfirmation>()))
-        ).ToList();
-        var totalPages = (int)Math.Ceiling(totalCount / (double)query.PageSize);
-        return new PagedResult<ItineraryItemReadDto>(items, query.Page, query.PageSize, totalCount, totalPages);
     }
 
     public async Task<TripCreationResult> CreateTripAsync(
@@ -176,7 +80,7 @@ public sealed class TripService(KpzDbContext db) : ITripService
         CreateTripDto request,
         CancellationToken cancellationToken)
     {
-        var userId = await ResolvePlannerUserIdAsync(user, cancellationToken);
+        var userId = await access.UserIdAsync(user, cancellationToken);
         if (userId is null)
         {
             return new TripCreationResult(TripCreationStatus.PlannerAccountNotFound, null);
@@ -189,10 +93,41 @@ public sealed class TripService(KpzDbContext db) : ITripService
             return new TripCreationResult(TripCreationStatus.CategoryNotFound, null);
         }
 
-        var trip = new Trip { OwnerId = userId.Value, TripName = string.Empty, Destination = string.Empty };
+        var route = await db.Routes.AsNoTracking().Include(candidate => candidate.Points)
+            .SingleOrDefaultAsync(candidate => candidate.RouteId == request.RouteId &&
+                candidate.TripId == null && (candidate.IsShared || candidate.OwnerId == userId.Value), cancellationToken);
+        if (route is null)
+            return new TripCreationResult(TripCreationStatus.RouteNotFound, null);
+        if (route.Points.Any(point => DateOnly.FromDateTime(point.StartDateTime) < request.StartDate ||
+            DateOnly.FromDateTime(point.EndDateTime) > request.EndDate))
+            return new TripCreationResult(TripCreationStatus.RouteOutsideTripDates, null);
+
+        var trip = new Trip { OwnerId = userId.Value, SourceRouteId = route.RouteId,
+            TripName = string.Empty, Destination = string.Empty };
         DomainDtoMapper.Apply(request, trip);
 
         db.Trips.Add(trip);
+        trip.Members.Add(new TripMember { UserId = userId.Value, Role = TripMemberRoles.Owner });
+        foreach (var point in route.Points.OrderBy(point => point.Sequence))
+            trip.ItineraryItems.Add(new ItineraryItem
+            {
+                ItineraryItemTypeId = point.ItineraryItemTypeId,
+                RouteSequence = point.Sequence,
+                Title = point.Title,
+                Description = point.Description,
+                StartDateTime = point.StartDateTime,
+                EndDateTime = point.EndDateTime,
+                Address = point.Address,
+                Latitude = point.Latitude,
+                Longitude = point.Longitude
+            });
+
+        trip.Route = new Kpz.Lab2.Models.Route
+        {
+            OwnerId = userId.Value,
+            Name = route.Name,
+            Description = route.Description
+        };
         await db.SaveChangesAsync(cancellationToken);
 
         await db.Entry(trip).Reference(candidate => candidate.Category).LoadAsync(cancellationToken);
@@ -206,17 +141,14 @@ public sealed class TripService(KpzDbContext db) : ITripService
         UpdateTripDto request,
         CancellationToken cancellationToken)
     {
-        var userId = await ResolvePlannerUserIdAsync(user, cancellationToken);
-        if (userId is null)
-        {
-            return new TripMutationResult(TripMutationStatus.PlannerAccountNotFound, null);
-        }
-
-        var trip = await db.Trips.SingleOrDefaultAsync(candidate => candidate.TripId == tripId, cancellationToken);
-        if (trip is null || trip.OwnerId != userId.Value)
-        {
+        if (await access.FindTripAsync(user, tripId, TripOperation.Manage, cancellationToken) is null)
             return new TripMutationResult(TripMutationStatus.TripNotFound, null);
-        }
+
+        var trip = await db.Trips.Include(x => x.Route).SingleAsync(x => x.TripId == tripId, cancellationToken);
+        if (await db.ItineraryItems.AnyAsync(item => item.TripId == tripId &&
+            (DateOnly.FromDateTime(item.StartDateTime) < request.StartDate ||
+             DateOnly.FromDateTime(item.EndDateTime) > request.EndDate), cancellationToken))
+            return new TripMutationResult(TripMutationStatus.ItineraryOutsideTripDates, null);
 
         var categoryExists = await db.TripCategories.AsNoTracking()
             .AnyAsync(category => category.TripCategoryId == request.TripCategoryId, cancellationToken);
@@ -237,49 +169,12 @@ public sealed class TripService(KpzDbContext db) : ITripService
         int tripId,
         CancellationToken cancellationToken)
     {
-        var userId = await ResolvePlannerUserIdAsync(user, cancellationToken);
-        if (userId is null)
-        {
+        if (await access.FindTripAsync(user, tripId, TripOperation.Manage, cancellationToken) is null)
             return false;
-        }
 
-        var trip = await db.Trips.SingleOrDefaultAsync(candidate => candidate.TripId == tripId, cancellationToken);
-        if (trip is null || trip.OwnerId != userId.Value)
-        {
-            return false;
-        }
-
+        var trip = await db.Trips.SingleAsync(x => x.TripId == tripId, cancellationToken);
         db.Trips.Remove(trip);
         await db.SaveChangesAsync(cancellationToken);
         return true;
     }
-
-    private async Task<int?> ResolvePlannerUserIdAsync(
-        ClaimsPrincipal user,
-        CancellationToken cancellationToken)
-    {
-        var email = PlannerClaims.GetEmail(user);
-        if (email is null)
-        {
-            return null;
-        }
-
-        return await db.Users.AsNoTracking()
-            .Where(plannerUser => plannerUser.Email == email)
-            .Select(plannerUser => (int?)plannerUser.UserId)
-            .SingleOrDefaultAsync(cancellationToken);
-    }
-
-    private sealed record StopData(
-        int ItemId,
-        string Type,
-        string Title,
-        string? Description,
-        DateTime StartDateTime,
-        DateTime EndDateTime,
-        string? Address,
-        decimal? Latitude,
-        decimal? Longitude);
 }
-
-

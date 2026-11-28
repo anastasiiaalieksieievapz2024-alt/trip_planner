@@ -1,4 +1,4 @@
-﻿using Kpz.Lab2.Models;
+using Kpz.Lab2.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -21,6 +21,51 @@ internal sealed class TripCategoryConfiguration : IEntityTypeConfiguration<TripC
             new TripCategory { TripCategoryId = 3, Name = "Adventure", Description = "Активна подорож із пригодами" },
             new TripCategory { TripCategoryId = 4, Name = "Cultural", Description = "Мистецтво, культура та історія" },
             new TripCategory { TripCategoryId = 5, Name = "Family", Description = "Подорож для всієї родини" });
+    }
+}
+
+internal sealed class RouteConfiguration : IEntityTypeConfiguration<Route>
+{
+    public void Configure(EntityTypeBuilder<Route> entity)
+    {
+        entity.ToTable("Routes");
+        entity.HasKey(x => x.RouteId);
+        entity.Property(x => x.RouteId).UseIdentityColumn();
+        entity.Property(x => x.Name).HasMaxLength(150).IsRequired();
+        entity.Property(x => x.Description).HasMaxLength(2000);
+        entity.Property(x => x.CreatedAt).HasColumnType("datetime2").HasDefaultValueSql("SYSUTCDATETIME()");
+        entity.HasOne(x => x.Owner).WithMany(x => x.Routes).HasForeignKey(x => x.OwnerId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_Routes_Users_OwnerId");
+        entity.HasOne(x => x.Trip).WithOne(x => x.Route).HasForeignKey<Route>(x => x.TripId)
+            .OnDelete(DeleteBehavior.Cascade).HasConstraintName("FK_Routes_Trips_TripId");
+        entity.HasIndex(x => x.TripId).IsUnique().HasFilter("[TripId] IS NOT NULL")
+            .HasDatabaseName("UX_Routes_TripId");
+        entity.HasIndex(x => new { x.IsShared, x.CreatedAt }).HasDatabaseName("IX_Routes_IsShared_CreatedAt");
+        entity.HasIndex(x => x.OwnerId).HasDatabaseName("IX_Routes_OwnerId");
+    }
+}
+
+internal sealed class RoutePointConfiguration : IEntityTypeConfiguration<RoutePoint>
+{
+    public void Configure(EntityTypeBuilder<RoutePoint> entity)
+    {
+        entity.ToTable("RoutePoints", table => table.HasCheckConstraint(
+            "CK_RoutePoints_DateRange", "[EndDateTime] >= [StartDateTime]"));
+        entity.HasKey(x => x.RoutePointId);
+        entity.Property(x => x.RoutePointId).UseIdentityColumn();
+        entity.Property(x => x.Title).HasMaxLength(200).IsRequired();
+        entity.Property(x => x.Description).HasMaxLength(2000);
+        entity.Property(x => x.Address).HasMaxLength(400);
+        entity.Property(x => x.StartDateTime).HasColumnType("datetime2");
+        entity.Property(x => x.EndDateTime).HasColumnType("datetime2");
+        entity.Property(x => x.Latitude).HasPrecision(9, 6);
+        entity.Property(x => x.Longitude).HasPrecision(9, 6);
+        entity.HasOne(x => x.Route).WithMany(x => x.Points).HasForeignKey(x => x.RouteId)
+            .OnDelete(DeleteBehavior.Cascade).HasConstraintName("FK_RoutePoints_Routes_RouteId");
+        entity.HasOne(x => x.Type).WithMany().HasForeignKey(x => x.ItineraryItemTypeId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_RoutePoints_ItineraryItemTypes_TypeId");
+        entity.HasIndex(x => new { x.RouteId, x.Sequence }).IsUnique()
+            .HasDatabaseName("UX_RoutePoints_RouteId_Sequence");
     }
 }
 
@@ -53,6 +98,9 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         entity.Property(x => x.UserId).UseIdentityColumn();
         entity.Property(x => x.FullName).HasMaxLength(150).IsRequired();
         entity.Property(x => x.Email).HasMaxLength(254).IsRequired();
+        entity.Property(x => x.Auth0Subject).HasMaxLength(200).UseCollation("Latin1_General_100_BIN2");
+        entity.HasIndex(x => x.Auth0Subject).IsUnique().HasFilter("[Auth0Subject] IS NOT NULL")
+            .HasDatabaseName("UX_Users_Auth0Subject");
         entity.Property(x => x.PasswordHash).HasMaxLength(512).IsRequired();
         // Якщо дату не передано, SQL Server запише поточний час у форматі UTC.
         entity.Property(x => x.CreatedAt).HasColumnType("datetime2").HasDefaultValueSql("SYSUTCDATETIME()");
@@ -72,6 +120,9 @@ internal sealed class TripConfiguration : IEntityTypeConfiguration<Trip>
         entity.Property(x => x.Destination).HasMaxLength(200).IsRequired();
         entity.HasOne(x => x.Category).WithMany(x => x.Trips).HasForeignKey(x => x.TripCategoryId)
             .OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_Trips_TripCategories_TripCategoryId");
+        entity.HasOne(x => x.SourceRoute).WithMany().HasForeignKey(x => x.SourceRouteId)
+            .OnDelete(DeleteBehavior.NoAction).HasConstraintName("FK_Trips_Routes_SourceRouteId");
+        entity.HasIndex(x => x.SourceRouteId).HasDatabaseName("IX_Trips_SourceRouteId");
         entity.Property(x => x.StartDate).HasColumnType("date").IsRequired();
         entity.Property(x => x.EndDate).HasColumnType("date").IsRequired();
         entity.Property(x => x.Description).HasMaxLength(2000);
@@ -90,7 +141,10 @@ internal sealed class TripMemberConfiguration : IEntityTypeConfiguration<TripMem
 {
     public void Configure(EntityTypeBuilder<TripMember> entity)
     {
-        entity.ToTable("TripMembers");
+        entity.ToTable("TripMembers", table => table.HasCheckConstraint(
+            "CK_TripMembers_Role", "[Role] IN ('Owner', 'Participant')"));
+        entity.HasIndex(x => x.TripId).IsUnique().HasFilter("[Role] = N'Owner'")
+            .HasDatabaseName("UX_TripMembers_TripId_Owner");
         entity.HasKey(x => new { x.TripId, x.UserId });
         entity.Property(x => x.Role).HasMaxLength(30).IsRequired();
         entity.Property(x => x.JoinedAt).HasColumnType("datetime2").HasDefaultValueSql("SYSUTCDATETIME()");
@@ -102,6 +156,65 @@ internal sealed class TripMemberConfiguration : IEntityTypeConfiguration<TripMem
         entity.HasIndex(x => x.UserId).HasDatabaseName("IX_TripMembers_UserId");
         entity.HasIndex(x => new { x.TripId, x.Role }).HasDatabaseName("IX_TripMembers_TripId_Role");
         entity.HasIndex(x => new { x.TripId, x.JoinedAt }).HasDatabaseName("IX_TripMembers_TripId_JoinedAt");
+    }
+}
+
+internal sealed class TripCommentConfiguration : IEntityTypeConfiguration<TripComment>
+{
+    public void Configure(EntityTypeBuilder<TripComment> entity)
+    {
+        entity.ToTable("TripComments");
+        entity.HasKey(x => x.TripCommentId);
+        entity.Property(x => x.TripCommentId).UseIdentityColumn();
+        entity.Property(x => x.Content).HasMaxLength(2000).IsRequired();
+        entity.Property(x => x.CreatedAt).HasColumnType("datetime2").HasDefaultValueSql("SYSUTCDATETIME()");
+        entity.Property(x => x.UpdatedAt).HasColumnType("datetime2");
+        entity.HasOne(x => x.Trip).WithMany(x => x.Comments).HasForeignKey(x => x.TripId)
+            .OnDelete(DeleteBehavior.Cascade).HasConstraintName("FK_TripComments_Trips_TripId");
+        entity.HasOne(x => x.User).WithMany(x => x.TripComments).HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_TripComments_Users_UserId");
+        entity.HasIndex(x => new { x.TripId, x.CreatedAt }).HasDatabaseName("IX_TripComments_TripId_CreatedAt");
+        entity.HasIndex(x => x.UserId).HasDatabaseName("IX_TripComments_UserId");
+    }
+}
+
+internal sealed class RouteCommentConfiguration : IEntityTypeConfiguration<RouteComment>
+{
+    public void Configure(EntityTypeBuilder<RouteComment> entity)
+    {
+        entity.ToTable("RouteComments");
+        entity.HasKey(x => x.RouteCommentId);
+        entity.Property(x => x.RouteCommentId).UseIdentityColumn();
+        entity.Property(x => x.Content).HasMaxLength(2000).IsRequired();
+        entity.Property(x => x.CreatedAt).HasColumnType("datetime2").HasDefaultValueSql("SYSUTCDATETIME()");
+        entity.Property(x => x.UpdatedAt).HasColumnType("datetime2");
+        entity.HasOne(x => x.Route).WithMany().HasForeignKey(x => x.RouteId)
+            .OnDelete(DeleteBehavior.Cascade).HasConstraintName("FK_RouteComments_Routes_RouteId");
+        entity.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_RouteComments_Users_UserId");
+        entity.HasIndex(x => new { x.RouteId, x.CreatedAt }).HasDatabaseName("IX_RouteComments_RouteId_CreatedAt");
+    }
+}
+
+internal sealed class ItineraryItemCommentConfiguration : IEntityTypeConfiguration<ItineraryItemComment>
+{
+    public void Configure(EntityTypeBuilder<ItineraryItemComment> entity)
+    {
+        entity.ToTable("ItineraryItemComments", table => table.HasCheckConstraint(
+            "CK_ItineraryItemComments_Target",
+            "([ItineraryItemId] IS NULL AND [RoutePointId] IS NOT NULL) OR ([ItineraryItemId] IS NOT NULL AND [RoutePointId] IS NULL)"));
+        entity.HasKey(x => x.ItineraryItemCommentId);
+        entity.Property(x => x.ItineraryItemCommentId).UseIdentityColumn();
+        entity.Property(x => x.Content).HasMaxLength(2000).IsRequired();
+        entity.Property(x => x.CreatedAt).HasColumnType("datetime2").HasDefaultValueSql("SYSUTCDATETIME()");
+        entity.Property(x => x.UpdatedAt).HasColumnType("datetime2");
+        entity.HasOne(x => x.ItineraryItem).WithMany().HasForeignKey(x => x.ItineraryItemId)
+            .OnDelete(DeleteBehavior.Cascade).HasConstraintName("FK_ItineraryItemComments_ItineraryItems_ItemId");
+        entity.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_ItineraryItemComments_Users_UserId");
+        entity.HasOne(x => x.RoutePoint).WithMany().HasForeignKey(x => x.RoutePointId)
+            .OnDelete(DeleteBehavior.NoAction).HasConstraintName("FK_ItineraryItemComments_RoutePoints_RoutePointId");
+        entity.HasIndex(x => new { x.ItineraryItemId, x.CreatedAt }).HasDatabaseName("IX_ItineraryItemComments_ItemId_CreatedAt");
     }
 }
 

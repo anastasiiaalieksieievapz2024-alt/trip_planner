@@ -4,24 +4,19 @@ using Kpz.Lab2.Models;
 using Web_API.Authorization;
 using Web_API.Contracts;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Data.SqlClient;
 using Web_API.Mappings;
 
 namespace Web_API.Services;
 
 /// <summary>Керує членством користувачів у поїздках і перевіряє права власника.</summary>
-public sealed class TripMemberService(KpzDbContext db) : ITripMemberService
+public sealed class TripMemberService(KpzDbContext db, PlannerAccess access) : ITripMemberService
 {
     public async Task<PagedResult<TripMemberReadDto>?> GetMembersAsync(
         ClaimsPrincipal user, int tripId, TripMemberCollectionQuery query, CancellationToken cancellationToken)
     {
-        var email = PlannerClaims.GetEmail(user);
-        if (email is null || !await db.Trips.AsNoTracking().AnyAsync(trip =>
-                trip.TripId == tripId &&
-                (trip.Owner.Email == email || trip.Members.Any(member => member.User.Email == email)),
-                cancellationToken))
-        {
+        if (await access.FindTripAsync(user, tripId, TripOperation.Collaborate, cancellationToken) is null)
             return null;
-        }
 
         IQueryable<TripMember> members = db.TripMembers.AsNoTracking()
             .Where(member => member.TripId == tripId);
@@ -50,22 +45,22 @@ public sealed class TripMemberService(KpzDbContext db) : ITripMemberService
     }
 
     public async Task<TripMemberMutationResult> AddMemberAsync(
-        ClaimsPrincipal user, int tripId, string email, CancellationToken cancellationToken)
+        ClaimsPrincipal user, int tripId, AddTripMemberDto request, CancellationToken cancellationToken)
     {
-        var trip = await GetOwnedTripAsync(user, tripId, cancellationToken);
+        var trip = await access.FindTripAsync(user, tripId, TripOperation.Manage, cancellationToken);
         if (trip is null)
         {
             return new(TripMemberMutationStatus.TripNotFound, null);
         }
 
         var memberUser = await db.Users.SingleOrDefaultAsync(
-            candidate => candidate.Email == email, cancellationToken);
+            candidate => request.UserId != null ? candidate.UserId == request.UserId : candidate.Email == request.Email, cancellationToken);
         if (memberUser is null)
         {
             return new(TripMemberMutationStatus.UserNotFound, null);
         }
 
-        var alreadyMember = await db.TripMembers.AnyAsync(
+        var alreadyMember = trip.OwnerId == memberUser.UserId || await db.TripMembers.AnyAsync(
             member => member.TripId == tripId && member.UserId == memberUser.UserId, cancellationToken);
         if (alreadyMember)
         {
@@ -76,10 +71,17 @@ public sealed class TripMemberService(KpzDbContext db) : ITripMemberService
         {
             TripId = tripId,
             UserId = memberUser.UserId,
-            Role = "TripReader"
+            Role = TripMemberRoles.Participant
         };
         db.TripMembers.Add(membership);
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException error) when (error.InnerException is SqlException { Number: 2601 or 2627 })
+        {
+            return new(TripMemberMutationStatus.AlreadyMember, null);
+        }
 
         membership.User = memberUser;
         return new(TripMemberMutationStatus.Added, DomainDtoMapper.ToReadDto(membership));
@@ -88,12 +90,13 @@ public sealed class TripMemberService(KpzDbContext db) : ITripMemberService
     public async Task<bool> DeleteMemberAsync(
         ClaimsPrincipal user, int tripId, int userId, CancellationToken cancellationToken)
     {
-        var trip = await GetOwnedTripAsync(user, tripId, cancellationToken);
+        var trip = await access.FindTripAsync(user, tripId, TripOperation.Manage, cancellationToken);
         if (trip is null)
         {
             return false;
         }
 
+        if (trip.OwnerId == userId) throw new PlannerAccessDeniedException();
         var membership = await db.TripMembers.SingleOrDefaultAsync(
             member => member.TripId == tripId && member.UserId == userId, cancellationToken);
         if (membership is null)
@@ -106,27 +109,4 @@ public sealed class TripMemberService(KpzDbContext db) : ITripMemberService
         return true;
     }
 
-    private async Task<Trip?> GetOwnedTripAsync(
-        ClaimsPrincipal user, int tripId, CancellationToken cancellationToken)
-    {
-        var email = PlannerClaims.GetEmail(user);
-        if (email is null)
-        {
-            return null;
-        }
-
-        var userId = await db.Users.AsNoTracking()
-            .Where(candidate => candidate.Email == email)
-            .Select(candidate => (int?)candidate.UserId)
-            .SingleOrDefaultAsync(cancellationToken);
-        if (userId is null)
-        {
-            return null;
-        }
-
-        return await db.Trips.SingleOrDefaultAsync(
-            trip => trip.TripId == tripId && trip.OwnerId == userId.Value, cancellationToken);
-    }
 }
-
-

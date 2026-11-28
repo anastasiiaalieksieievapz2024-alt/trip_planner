@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+using Web_API.Authorization;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
@@ -11,6 +13,20 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
         Exception exception,
         CancellationToken cancellationToken)
     {
+        if (exception is PlannerAccessDeniedException or ValidationException)
+        {
+            var forbidden = exception is PlannerAccessDeniedException;
+            var status = forbidden ? StatusCodes.Status403Forbidden : StatusCodes.Status400BadRequest;
+            httpContext.Response.StatusCode = status;
+            await httpContext.Response.WriteAsJsonAsync(new ProblemDetails
+            {
+                Status = status,
+                Title = forbidden ? "Forbidden" : "Invalid request",
+                Detail = forbidden ? null : exception.Message
+            }, cancellationToken);
+            return true;
+        }
+
         logger.LogError(exception, "Необроблений виняток під час обробки запиту {TraceId}",
             httpContext.TraceIdentifier);
 

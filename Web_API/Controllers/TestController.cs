@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using Web_API.Authorization;
 using Web_API.Contracts;
 using Microsoft.AspNetCore.Authorization;
@@ -10,7 +9,7 @@ namespace Web_API.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 [Produces("application/json")]
-public sealed class TestController : ControllerBase
+public sealed class TestController(PlannerAccess access) : ControllerBase
 {
     /// <summary>Перевіряє доступність API без автентифікації.</summary>
     /// <response code="200">API доступний; повертається повідомлення.</response>
@@ -30,10 +29,10 @@ public sealed class TestController : ControllerBase
     [HttpGet("protected")]
     [ProducesResponseType<AuthenticatedUserResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status401Unauthorized, Description = "Потрібна автентифікація.")]
-    public ActionResult<AuthenticatedUserResponse> Protected() => Ok(new AuthenticatedUserResponse(
+    public async Task<ActionResult<AuthenticatedUserResponse>> Protected(CancellationToken ct) => Ok(new AuthenticatedUserResponse(
         "Ви успішно пройшли автентифікацію!",
-        User.FindFirst(ClaimTypes.NameIdentifier)?.Value
-            ?? User.FindFirst("sub")?.Value
+        PlannerClaims.GetSubject(User),
+        await access.UserIdAsync(User, ct)
     ));
 
     /// <summary>Перевіряє наявність дозволу <c>read:trips</c> в access token.</summary>

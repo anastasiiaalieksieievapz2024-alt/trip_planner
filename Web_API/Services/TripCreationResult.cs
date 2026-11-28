@@ -1,4 +1,4 @@
-﻿using Web_API.Contracts;
+using Web_API.Contracts;
 
 namespace Web_API.Services;
 
@@ -6,7 +6,9 @@ public enum TripCreationStatus
 {
     Created,
     PlannerAccountNotFound,
-    CategoryNotFound
+    CategoryNotFound,
+    RouteOutsideTripDates,
+    RouteNotFound
 }
 
 public sealed record TripCreationResult(TripCreationStatus Status, TripReadDto? Trip);
@@ -16,6 +18,7 @@ public enum TripMutationStatus
     Updated,
     PlannerAccountNotFound,
     TripNotFound,
+    ItineraryOutsideTripDates,
     CategoryNotFound
 }
 

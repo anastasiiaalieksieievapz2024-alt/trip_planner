@@ -3,7 +3,6 @@ using Web_API.Contracts;
 using Web_API.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.OutputCaching;
 
 namespace Web_API.Controllers;
 
@@ -11,9 +10,8 @@ namespace Web_API.Controllers;
 [ApiController]
 [Route("api/trips/{tripId:int}/members")]
 [Produces("application/json")]
-public sealed class TripMembersController(ITripMemberService memberService, IOutputCacheStore outputCacheStore) : ControllerBase
+public sealed class TripMembersController(ITripMemberService memberService) : ControllerBase
 {
-    private const string ReadCacheTag = "trip-api";
 
     /// <summary>Повертає учасників поїздки для її власника або учасника з правом читання.</summary>
     /// <param name="tripId">Ідентифікатор поїздки.</param>
@@ -24,8 +22,7 @@ public sealed class TripMembersController(ITripMemberService memberService, IOut
     /// <response code="403">Немає дозволу read:members.</response>
     /// <response code="404">Поїздки немає або користувач не має до неї доступу.</response>
     [HttpGet]
-    [Authorize(Policy = AuthorizationPolicies.ReadMembers)]
-    [OutputCache(PolicyName = "UserScopedRead", Tags = new[] { ReadCacheTag })]
+    [Authorize(Policy = AuthorizationPolicies.ReadTrips)]
     [ProducesResponseType<PagedResult<TripMemberReadDto>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status401Unauthorized)]
@@ -50,7 +47,7 @@ public sealed class TripMembersController(ITripMemberService memberService, IOut
     /// <response code="409">Користувач уже є учасником поїздки.</response>
     /// <response code="415">Потрібно передати JSON.</response>
     [HttpPost]
-    [Authorize(Policy = AuthorizationPolicies.CreateMembers)]
+    [Authorize(Policy = AuthorizationPolicies.ReadTrips)]
     [Consumes("application/json")]
     [ProducesResponseType<TripMemberReadDto>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -62,7 +59,10 @@ public sealed class TripMembersController(ITripMemberService memberService, IOut
     public async Task<ActionResult<TripMemberReadDto>> AddMember(
         int tripId, [FromBody] AddTripMemberDto request, CancellationToken cancellationToken)
     {
-        var result = await memberService.AddMemberAsync(User, tripId, request.Email, cancellationToken);
+        if ((request.UserId is null) == string.IsNullOrWhiteSpace(request.Email))
+            return BadRequest("Provide exactly one of userId and email.");
+
+        var result = await memberService.AddMemberAsync(User, tripId, request, cancellationToken);
         if (result.Status is TripMemberMutationStatus.TripNotFound or TripMemberMutationStatus.UserNotFound)
         {
             return NotFound();
@@ -78,7 +78,6 @@ public sealed class TripMembersController(ITripMemberService memberService, IOut
         }
 
         var member = result.Member!;
-        await outputCacheStore.EvictByTagAsync(ReadCacheTag, cancellationToken);
         return CreatedAtAction(nameof(GetMembers), new { tripId }, member);
     }
 
@@ -91,7 +90,7 @@ public sealed class TripMembersController(ITripMemberService memberService, IOut
     /// <response code="403">Немає дозволу delete:members.</response>
     /// <response code="404">Поїздки або учасника немає чи поточний користувач не є власником.</response>
     [HttpDelete("{userId:int}")]
-    [Authorize(Policy = AuthorizationPolicies.DeleteMembers)]
+    [Authorize(Policy = AuthorizationPolicies.ReadTrips)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status403Forbidden)]
@@ -100,10 +99,6 @@ public sealed class TripMembersController(ITripMemberService memberService, IOut
         int tripId, int userId, CancellationToken cancellationToken)
     {
         var deleted = await memberService.DeleteMemberAsync(User, tripId, userId, cancellationToken);
-        if (deleted)
-        {
-            await outputCacheStore.EvictByTagAsync(ReadCacheTag, cancellationToken);
-        }
         return deleted ? NoContent() : NotFound();
     }
 }

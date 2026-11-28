@@ -11,6 +11,7 @@ public abstract class TripWriteDto : IValidatableObject
     [Range(1, int.MaxValue)] public int TripCategoryId { get; init; }
     public DateOnly StartDate { get; init; }
     public DateOnly EndDate { get; init; }
+    public bool? IsPublic { get; init; }
     [StringLength(2000)] public string? Description { get; init; }
     [StringLength(1000)] public string? PlanningNotes { get; init; }
 
@@ -26,11 +27,15 @@ public abstract class TripWriteDto : IValidatableObject
 }
 
 /// <summary>Дані для створення поїздки.</summary>
-public sealed class CreateTripDto : TripWriteDto { }
+public sealed class CreateTripDto : TripWriteDto
+{
+    [Range(1, int.MaxValue)] public int RouteId { get; init; }
+}
 
 /// <summary>Дані для повного оновлення поїздки.</summary>
 public sealed class UpdateTripDto : TripWriteDto { }
 
 /// <summary>Дані поїздки, які повертає API.</summary>
 public sealed record TripReadDto(int TripId, string TripName, string Destination, DateOnly StartDate,
-    DateOnly EndDate, string? Description, int TripCategoryId, string Category);
+    DateOnly EndDate, string? Description, int TripCategoryId, string Category,
+    int? RouteId = null, int? SourceRouteId = null, bool IsPublic = false);

@@ -1,4 +1,4 @@
-﻿using Kpz.Lab2.Models;
+using Kpz.Lab2.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace Kpz.Lab2.Data;
@@ -59,7 +59,7 @@ public static class DevelopmentDataSeeder
             {
                 var id = index + 1;
                 var start = new DateOnly(2026, 10, 1).AddDays((id - 1) * 14);
-                return new Trip
+                var trip = new Trip
                 {
                     Owner = users[index],
                     TripCategoryId = ((id - 1) % 5) + 1,
@@ -69,6 +69,8 @@ public static class DevelopmentDataSeeder
                     EndDate = start.AddDays(4 + (id % 4)),
                 Description = $"Демонстраційний опис поїздки №{id}; тестові дані для перевірки роботи системи."
                 };
+                trip.Route = new Route { Owner = users[index], Name = trip.TripName, Description = trip.Description };
+                return trip;
             })
             .ToList();
 
@@ -80,7 +82,7 @@ public static class DevelopmentDataSeeder
             {
                 Trip = trip,
                 User = users[userIndex],
-                Role = offset switch { 0 => "Owner", 1 => "Editor", _ => "Viewer" },
+                Role = offset == 0 ? "Owner" : "Participant",
                 JoinedAt = new DateTime(2026, 9, 1, 12, 0, 0, DateTimeKind.Utc).AddDays(tripIndex + 1 + offset)
             };
         })).ToList();

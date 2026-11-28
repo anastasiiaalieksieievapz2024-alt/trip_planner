@@ -3,7 +3,6 @@ using Web_API.Contracts;
 using Web_API.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.OutputCaching;
 
 namespace Web_API.Controllers;
 
@@ -11,9 +10,8 @@ namespace Web_API.Controllers;
 [ApiController]
 [Route("api/trips")]
 [Produces("application/json")]
-public sealed class TripsController(ITripService tripService, IOutputCacheStore outputCacheStore) : ControllerBase
+public sealed class TripsController(ITripService tripService) : ControllerBase
 {
-    private const string ReadCacheTag = "trip-api";
 
     /// <summary>Повертає поїздки, якими володіє користувач або до яких його додано як учасника.</summary>
     /// <param name="query">Параметри сторінки, фільтрації та сортування.</param>
@@ -23,7 +21,6 @@ public sealed class TripsController(ITripService tripService, IOutputCacheStore 
     /// <response code="403">Токен не містить дозволу <c>read:trips</c>.</response>
     [HttpGet]
     [Authorize(Policy = AuthorizationPolicies.ReadTrips)]
-    [OutputCache(PolicyName = "UserScopedRead", Tags = new[] { ReadCacheTag })]
     [ProducesResponseType<PagedResult<TripReadDto>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status401Unauthorized, Description = "Потрібна автентифікація.")]
@@ -44,7 +41,6 @@ public sealed class TripsController(ITripService tripService, IOutputCacheStore 
     /// <response code="404">Поїздки немає або користувач не має доступу.</response>
     [HttpGet("{tripId:int}")]
     [Authorize(Policy = AuthorizationPolicies.ReadTrips)]
-    [OutputCache(PolicyName = "UserScopedRead", Tags = new[] { ReadCacheTag })]
     [ProducesResponseType<TripReadDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status403Forbidden)]
@@ -53,31 +49,6 @@ public sealed class TripsController(ITripService tripService, IOutputCacheStore 
     {
         var trip = await tripService.GetTripAsync(User, tripId, cancellationToken);
         return trip is null ? NotFound() : Ok(trip);
-    }
-
-    /// <summary>Повертає хронологічний маршрут і підтвердження бронювань, якщо користувач має доступ до поїздки.</summary>
-    /// <param name="tripId">Ідентифікатор запитаної поїздки.</param>
-    /// <param name="query">Параметри сторінки, фільтрації та сортування.</param>
-    /// <param name="cancellationToken">Токен для скасування запиту до сервісу.</param>
-    /// <response code="200">Повертає маршрут поїздки та підтвердження бронювань.</response>
-    /// <response code="401">Токен відсутній, недійсний або прострочений.</response>
-    /// <response code="403">Токен не містить дозволу <c>read:itinerary</c>.</response>
-    /// <response code="404">Поїздку не знайдено або користувач не має до неї доступу.</response>
-    [HttpGet("{tripId:int}/itinerary")]
-    [Authorize(Policy = AuthorizationPolicies.ReadItinerary)]
-    [OutputCache(PolicyName = "UserScopedRead", Tags = new[] { ReadCacheTag })]
-    [ProducesResponseType<PagedResult<ItineraryItemReadDto>>(StatusCodes.Status200OK)]
-    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status401Unauthorized, Description = "Потрібна автентифікація.")]
-    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status403Forbidden, Description = "У токені немає дозволу read:itinerary.")]
-    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status404NotFound, Description = "Поїздку не знайдено або користувач не має до неї доступу.")]
-    public async Task<ActionResult<PagedResult<ItineraryItemReadDto>>> GetItinerary(
-        int tripId,
-        [FromQuery] ItineraryCollectionQuery query,
-        CancellationToken cancellationToken)
-    {
-        var itinerary = await tripService.GetItineraryAsync(User, tripId, query, cancellationToken);
-        return itinerary is null ? NotFound() : Ok(itinerary);
     }
 
     /// <summary>Створює поїздку від імені автентифікованого користувача з дозволом <c>create:trips</c>.</summary>
@@ -90,6 +61,7 @@ public sealed class TripsController(ITripService tripService, IOutputCacheStore 
     /// <response code="415">Тіло запиту має бути у форматі JSON.</response>
     [HttpPost]
     [Authorize(Policy = AuthorizationPolicies.CreateTrips)]
+    [Authorize(Policy = AuthorizationPolicies.ReadRoutes)]
     [Consumes("application/json")]
     [ProducesResponseType<TripReadDto>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -112,8 +84,16 @@ public sealed class TripsController(ITripService tripService, IOutputCacheStore 
             return ValidationProblem(ModelState);
         }
 
+        if (result.Status == TripCreationStatus.RouteOutsideTripDates)
+            return BadRequest("Route points must fit within the trip dates.");
+
+        if (result.Status == TripCreationStatus.RouteNotFound)
+        {
+            ModelState.AddModelError(nameof(request.RouteId), "Route is unavailable or a point is outside the trip dates.");
+            return ValidationProblem(ModelState);
+        }
+
         var trip = result.Trip!;
-        await outputCacheStore.EvictByTagAsync(ReadCacheTag, cancellationToken);
         return CreatedAtAction(nameof(GetTrip), new { tripId = trip.TripId }, trip);
     }
 
@@ -127,7 +107,7 @@ public sealed class TripsController(ITripService tripService, IOutputCacheStore 
     /// <response code="403">Немає дозволу update:trips.</response>
     /// <response code="404">Поїздки немає або поточний користувач не є власником.</response>
     [HttpPut("{tripId:int}")]
-    [Authorize(Policy = AuthorizationPolicies.UpdateTrips)]
+    [Authorize(Policy = AuthorizationPolicies.ReadTrips)]
     [Consumes("application/json")]
     [ProducesResponseType<TripReadDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -150,13 +130,15 @@ public sealed class TripsController(ITripService tripService, IOutputCacheStore 
             return NotFound();
         }
 
+        if (result.Status == TripMutationStatus.ItineraryOutsideTripDates)
+            return BadRequest("Existing itinerary items must fit within the trip dates.");
+
         if (result.Status == TripMutationStatus.CategoryNotFound)
         {
             ModelState.AddModelError(nameof(request.TripCategoryId), "Категорію поїздки не знайдено.");
             return ValidationProblem(ModelState);
         }
 
-        await outputCacheStore.EvictByTagAsync(ReadCacheTag, cancellationToken);
         return Ok(result.Trip);
     }
 
@@ -168,7 +150,7 @@ public sealed class TripsController(ITripService tripService, IOutputCacheStore 
     /// <response code="403">Немає дозволу delete:trips.</response>
     /// <response code="404">Поїздки немає або поточний користувач не є власником.</response>
     [HttpDelete("{tripId:int}")]
-    [Authorize(Policy = AuthorizationPolicies.DeleteTrips)]
+    [Authorize(Policy = AuthorizationPolicies.ReadTrips)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status403Forbidden)]
@@ -176,10 +158,6 @@ public sealed class TripsController(ITripService tripService, IOutputCacheStore 
     public async Task<IActionResult> DeleteTrip(int tripId, CancellationToken cancellationToken)
     {
         var deleted = await tripService.DeleteTripAsync(User, tripId, cancellationToken);
-        if (deleted)
-        {
-            await outputCacheStore.EvictByTagAsync(ReadCacheTag, cancellationToken);
-        }
         return deleted ? NoContent() : NotFound();
     }
 }

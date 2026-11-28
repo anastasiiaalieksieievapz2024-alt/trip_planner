@@ -2,6 +2,16 @@
 
 public static class AuthorizationPolicies
 {
+    public const string ReadRoutes = "ReadRoutes";
+    public const string ReadRoutesPermission = "read:routes";
+    public const string CreateRoutes = "CreateRoutes";
+    public const string CreateRoutesPermission = "create:routes";
+    public const string UpdateRoutes = "UpdateRoutes";
+    public const string UpdateRoutesPermission = "update:routes";
+    public const string DeleteRoutes = "DeleteRoutes";
+    public const string DeleteRoutesPermission = "delete:routes";
+    public const string ShareRoutes = "ShareRoutes";
+    public const string ShareRoutesPermission = "share:routes";
     public const string ReadTrips = "ReadTrips";
     public const string ReadTripsPermission = "read:trips";
     public const string CreateTrips = "CreateTrips";
@@ -24,6 +34,14 @@ public static class AuthorizationPolicies
     public const string CreateMembersPermission = "create:members";
     public const string DeleteMembers = "DeleteMembers";
     public const string DeleteMembersPermission = "delete:members";
+    public const string ReadComments = "ReadComments";
+    public const string ReadCommentsPermission = "read:comments";
+    public const string CreateComments = "CreateComments";
+    public const string CreateCommentsPermission = "create:comments";
+    public const string UpdateComments = "UpdateComments";
+    public const string UpdateCommentsPermission = "update:comments";
+    public const string DeleteComments = "DeleteComments";
+    public const string DeleteCommentsPermission = "delete:comments";
 }
 
 

@@ -17,6 +17,8 @@
 
 # Test results
 **/TestResults/
+k6-summary.json
+api-counters.csv
 
 # Publish
 **/publish/

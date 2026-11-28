@@ -5,12 +5,13 @@ import { Trend } from 'k6/metrics';
 const baseUrl = (__ENV.BASE_URL || 'https://localhost:7198').replace(/\/$/, '');
 const token = __ENV.AUTH_TOKEN;
 const memberEmail = __ENV.TEST_MEMBER_EMAIL;
+const fixtureTripId = Number(__ENV.FIXTURE_TRIP_ID || 1);
 const tripCategoryId = Number(__ENV.TRIP_CATEGORY_ID || 1);
 const itineraryItemTypeId = Number(__ENV.ITINERARY_ITEM_TYPE_ID || 1);
 const resultFile = __ENV.RESULT_FILE || 'k6-summary.json';
 
 if (!token) {
-  throw new Error('Set AUTH_TOKEN to a fresh token with read/create/update/delete permissions for trips and itinerary, plus read/create/delete permissions for members.');
+  throw new Error('Set AUTH_TOKEN to a TripCreator access token for the fixture trip owner.');
 }
 if (!memberEmail) {
   throw new Error('Set TEST_MEMBER_EMAIL to a different, already registered user. The script adds and removes this user on each temporary trip.');
@@ -91,13 +92,13 @@ function dateOnly(date) {
 }
 
 export default function () {
-  // Read-only endpoints use the seeded sample trip (TripId 1).
+  // Read-only endpoints use the configured fixture trip.
   const readRequests = [
-    ['trips_list', 'GET', `${baseUrl}/api/trips?page=1&pageSize=5&destination=%D0%9B%D1%8C%D0%B2%D1%96%D0%B2&sortBy=startDate&sortDirection=asc`],
-    ['trip_details', 'GET', `${baseUrl}/api/trips/1`],
-    ['trip_itinerary_list', 'GET', `${baseUrl}/api/trips/1/itinerary?page=1&pageSize=5&type=Flight&title=%D0%B0%D0%B5%D1%80%D0%BE%D0%BF%D0%BE%D1%80%D1%82&sortBy=startDateTime&sortDirection=asc`],
-    ['members_list', 'GET', `${baseUrl}/api/trips/1/members?page=1&pageSize=10&search=na881&role=TripReader&sortBy=name&sortDirection=asc`],
-    ['items_list', 'GET', `${baseUrl}/api/trips/1/items?page=1&pageSize=5&sortBy=startDateTime&sortDirection=asc`],
+    ['trips_list', 'GET', `${baseUrl}/api/trips?page=1&pageSize=5&destination=%D0%9B%D1%8C%D0%B2%D1%96%D0%B2&sortBy=startDate&sortOrder=asc`],
+    ['trip_details', 'GET', `${baseUrl}/api/trips/${fixtureTripId}`],
+    ['trip_itinerary_list', 'GET', `${baseUrl}/api/trips/${fixtureTripId}/itinerary?page=1&pageSize=5&type=Flight&title=%D0%B0%D0%B5%D1%80%D0%BE%D0%BF%D0%BE%D1%80%D1%82&sortBy=startDateTime&sortOrder=asc`],
+    ['members_list', 'GET', `${baseUrl}/api/trips/${fixtureTripId}/members?page=1&pageSize=10&search=na881&role=Participant&sortBy=name&sortOrder=asc`],
+    ['items_list', 'GET', `${baseUrl}/api/trips/${fixtureTripId}/items?page=1&pageSize=5&sortBy=startDateTime&sortOrder=asc`],
     ['test_public', 'GET', `${baseUrl}/api/test/public`, false],
     ['test_protected', 'GET', `${baseUrl}/api/test/protected`],
     ['test_planner', 'GET', `${baseUrl}/api/test/planner`],
@@ -111,11 +112,12 @@ export default function () {
     if (endpoint === 'trip_details' && response.status === 200) {
       let data;
       try { data = response.json(); } catch (_) { data = {}; }
-      check(data, { 'trip_details: trip identifier is 1': (value) => value.tripId === 1 });
+      check(data, { 'trip_details: fixture trip identifier': (value) => value.tripId === fixtureTripId });
     }
   });
 
   // Exercise all write routes against a trip created by this iteration, then clean it up.
+  let templateId = null;
   let tripId = null;
   let itemId = null;
   let memberId = null;
@@ -146,7 +148,10 @@ export default function () {
   };
 
   try {
-    const createdTrip = send('trip_create', 'POST', `${baseUrl}/api/trips`, tripPayload, 201);
+    const template = send('route_create', 'POST', `${baseUrl}/api/routes`, { name: `k6-template-${unique}` }, 201);
+    templateId = responseId(template, 'routeId');
+    if (templateId === null) return;
+    const createdTrip = send('trip_create', 'POST', `${baseUrl}/api/trips`, { ...tripPayload, routeId: templateId }, 201);
     tripId = responseId(createdTrip, 'tripId');
     check({ tripId }, { 'trip_create: response contains tripId': (value) => value.tripId !== null });
 
@@ -164,7 +169,7 @@ export default function () {
       memberId = responseId(addedMember, 'userId');
       check({ memberId }, { 'member_create: response contains userId': (value) => value.memberId !== null });
 
-      send('members_list_created_trip', 'GET', `${baseUrl}/api/trips/${tripId}/members?page=1&pageSize=10&sortBy=name&sortDirection=asc`, undefined, 200);
+      send('members_list_created_trip', 'GET', `${baseUrl}/api/trips/${tripId}/members?page=1&pageSize=10&sortBy=name&sortOrder=asc`, undefined, 200);
 
       if (itemId !== null) {
         send('item_details_created', 'GET', `${baseUrl}/api/trips/${tripId}/items/${itemId}`, undefined, 200);
@@ -174,8 +179,8 @@ export default function () {
         }, 200);
       }
 
-      send('items_list_created_trip', 'GET', `${baseUrl}/api/trips/${tripId}/items?page=1&pageSize=10&sortBy=startDateTime&sortDirection=asc`, undefined, 200);
-      send('trip_itinerary_created_trip', 'GET', `${baseUrl}/api/trips/${tripId}/itinerary?page=1&pageSize=10&sortBy=startDateTime&sortDirection=asc`, undefined, 200);
+      send('items_list_created_trip', 'GET', `${baseUrl}/api/trips/${tripId}/items?page=1&pageSize=10&sortBy=startDateTime&sortOrder=asc`, undefined, 200);
+      send('trip_itinerary_created_trip', 'GET', `${baseUrl}/api/trips/${tripId}/itinerary?page=1&pageSize=10&sortBy=startDateTime&sortOrder=asc`, undefined, 200);
 
       if (memberId !== null) {
         send('member_delete', 'DELETE', `${baseUrl}/api/trips/${tripId}/members/${memberId}`, undefined, 204);
@@ -187,6 +192,9 @@ export default function () {
   } finally {
     if (tripId !== null) {
       send('trip_delete', 'DELETE', `${baseUrl}/api/trips/${tripId}`, undefined, 204);
+    }
+    if (templateId !== null) {
+      send('route_delete', 'DELETE', `${baseUrl}/api/routes/${templateId}`, undefined, 204);
     }
   }
 

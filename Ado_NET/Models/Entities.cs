@@ -1,4 +1,4 @@
-﻿namespace Kpz.Lab2.Models;
+namespace Kpz.Lab2.Models;
 
 // Сутності доменної моделі подорожей, які EF Core відображає на таблиці бази даних.
 public sealed class TripCategory
@@ -24,18 +24,56 @@ public sealed class User
     public int UserId { get; set; }
     public required string FullName { get; set; }
     public required string Email { get; set; }
+    // Ідентифікатор користувача з перевіреного твердження sub від Auth0.
+    public string? Auth0Subject { get; set; }
     // У базі зберігається хеш пароля, а не сам пароль.
     public required string PasswordHash { get; set; }
     public DateTime CreatedAt { get; set; }
     // Поїздки, якими користувач володіє, та поїздки, учасником яких він є.
     public ICollection<Trip> OwnedTrips { get; } = new List<Trip>();
     public ICollection<TripMember> TripMemberships { get; } = new List<TripMember>();
+    public ICollection<TripComment> TripComments { get; } = new List<TripComment>();
+    public ICollection<Route> Routes { get; } = new List<Route>();
+}
+
+// Шаблон маршруту або його копія для подорожі. Точки подорожі зберігаються в ItineraryItems.
+public sealed class Route
+{
+    public int RouteId { get; set; }
+    public int OwnerId { get; set; }
+    public int? TripId { get; set; }
+    public required string Name { get; set; }
+    public string? Description { get; set; }
+    public bool IsShared { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public User Owner { get; set; } = null!;
+    public Trip? Trip { get; set; }
+    public ICollection<RoutePoint> Points { get; } = new List<RoutePoint>();
+}
+
+public sealed class RoutePoint
+{
+    public int RoutePointId { get; set; }
+    public int RouteId { get; set; }
+    public int ItineraryItemTypeId { get; set; }
+    public int Sequence { get; set; }
+    public required string Title { get; set; }
+    public string? Description { get; set; }
+    public DateTime StartDateTime { get; set; }
+    public DateTime EndDateTime { get; set; }
+    public string? Address { get; set; }
+    public decimal? Latitude { get; set; }
+    public decimal? Longitude { get; set; }
+    public Route Route { get; set; } = null!;
+    public ItineraryItemType Type { get; set; } = null!;
 }
 
 // Поїздка з власником, категорією, учасниками, маршрутом і документами.
 public sealed class Trip
 {
     public int TripId { get; set; }
+    public int? SourceRouteId { get; set; }
+    public bool IsPublic { get; set; }
     // Зовнішній ключ на користувача-власника.
     public int OwnerId { get; set; }
     // Зовнішній ключ на довідник категорій поїздок.
@@ -53,9 +91,12 @@ public sealed class Trip
     // Навігаційне посилання на власника поїздки.
     public User Owner { get; set; } = null!;
     public TripCategory Category { get; set; } = null!;
+    public Route? SourceRoute { get; set; }
+    public Route? Route { get; set; }
     public ICollection<TripMember> Members { get; } = new List<TripMember>();
     public ICollection<ItineraryItem> ItineraryItems { get; } = new List<ItineraryItem>();
     public ICollection<TripDocument> Documents { get; } = new List<TripDocument>();
+    public ICollection<TripComment> Comments { get; } = new List<TripComment>();
 }
 
 // Зв’язувальна сутність «учасник поїздки» з композитним ключем TripId і UserId.
@@ -69,6 +110,45 @@ public sealed class TripMember
     public User User { get; set; } = null!;
 }
 
+// Коментар користувача до спільної поїздки.
+public sealed class TripComment
+{
+    public int TripCommentId { get; set; }
+    public int TripId { get; set; }
+    public int UserId { get; set; }
+    public required string Content { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime? UpdatedAt { get; set; }
+    public Trip Trip { get; set; } = null!;
+    public User User { get; set; } = null!;
+}
+
+public sealed class RouteComment
+{
+    public int RouteCommentId { get; set; }
+    public int RouteId { get; set; }
+    public int UserId { get; set; }
+    public required string Content { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime? UpdatedAt { get; set; }
+    public Route Route { get; set; } = null!;
+    public User User { get; set; } = null!;
+}
+
+public sealed class ItineraryItemComment
+{
+    public int ItineraryItemCommentId { get; set; }
+    public int? ItineraryItemId { get; set; }
+    public int? RoutePointId { get; set; }
+    public int UserId { get; set; }
+    public required string Content { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime? UpdatedAt { get; set; }
+    public ItineraryItem? ItineraryItem { get; set; }
+    public RoutePoint? RoutePoint { get; set; }
+    public User User { get; set; } = null!;
+}
+
 // Запланована подія або зупинка в маршруті поїздки.
 public sealed class ItineraryItem
 {
@@ -76,6 +156,7 @@ public sealed class ItineraryItem
     public int TripId { get; set; }
     // Зовнішній ключ на довідник типів пунктів маршруту.
     public int ItineraryItemTypeId { get; set; }
+    public int? RouteSequence { get; set; }
     public required string Title { get; set; }
     public string? Description { get; set; }
     public DateTime StartDateTime { get; set; }

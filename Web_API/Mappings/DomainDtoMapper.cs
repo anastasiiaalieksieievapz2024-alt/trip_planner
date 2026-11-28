@@ -8,7 +8,8 @@ public static class DomainDtoMapper
 {
     public static TripReadDto ToReadDto(Trip trip) => new(
         trip.TripId, trip.TripName, trip.Destination, trip.StartDate, trip.EndDate,
-        trip.Description, trip.TripCategoryId, trip.Category.Name);
+        trip.Description, trip.TripCategoryId, trip.Category.Name,
+        trip.Route?.RouteId, trip.SourceRouteId, trip.IsPublic);
 
     public static void Apply(TripWriteDto source, Trip target)
     {
@@ -19,6 +20,7 @@ public static class DomainDtoMapper
         target.EndDate = source.EndDate;
         target.Description = source.Description;
         target.PlanningNotes = source.PlanningNotes;
+        target.IsPublic = source.IsPublic ?? target.IsPublic;
     }
 
     public static ItineraryItemReadDto ToReadDto(

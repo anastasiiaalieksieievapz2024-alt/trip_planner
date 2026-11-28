@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 
 namespace Web_API.Authorization;
 
@@ -9,12 +9,7 @@ public sealed class PermissionAuthorizationHandler : AuthorizationHandler<Permis
         AuthorizationHandlerContext context,
         PermissionRequirement requirement)
     {
-        var permissionValues = context.User.FindAll("permissions")
-            .SelectMany(claim => claim.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries));
-        var scopeValues = context.User.FindAll("scope")
-            .SelectMany(claim => claim.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries));
-
-        if (permissionValues.Concat(scopeValues).Contains(requirement.Permission, StringComparer.Ordinal))
+        if (PlannerClaims.HasPermission(context.User, requirement.Permission))
         {
             context.Succeed(requirement);
         }
