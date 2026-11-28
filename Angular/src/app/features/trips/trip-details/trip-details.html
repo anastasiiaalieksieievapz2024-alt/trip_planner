@@ -2,14 +2,47 @@
 @let details = result();
 @switch (details.status) {
   @case ('loaded') {
-    <h2>{{ details.trip.tripName }}</h2>
-    <p>Поїздка № {{ details.trip.tripId }}</p>
-    <p>Місце призначення: {{ details.trip.destination }}</p>
-    <p>Дати: {{ details.trip.startDate | tripDateRange: details.trip.endDate }}</p>
-    @if (details.trip.description) {
-      <p>{{ details.trip.description }}</p>
+    @if (deletion() === 'deleted') {
+      <p role="status">Поїздку видалено.</p>
+    } @else {
+      @if (saved === 'created' || saved === 'updated') {
+        <p role="status">{{ saved === 'created' ? 'Поїздку створено.' : 'Зміни збережено.' }}</p>
+      }
+      <h2>{{ details.trip.tripName }}</h2>
+      <p>Поїздка № {{ details.trip.tripId }}</p>
+      <p>Місце призначення: {{ details.trip.destination }}</p>
+      <p>Категорія: {{ details.trip.category }}</p>
+      <p>Дати: {{ details.trip.startDate | tripDateRange: details.trip.endDate }}</p>
+      @if (details.trip.description) {
+        <p>{{ details.trip.description }}</p>
+      }
+      @if (details.trip.planningNotes) {
+        <p>Нотатки: {{ details.trip.planningNotes }}</p>
+      }
+      @if (details.trip.canManage) {
+        <a [routerLink]="['/trips', details.trip.tripId, 'edit']">Редагувати поїздку</a>
+        @if (deleteErrors().length) {
+          <ul role="alert">
+            @for (message of deleteErrors(); track $index) {
+              <li>{{ message }}</li>
+            }
+          </ul>
+        }
+        @switch (deletion()) {
+          @case ('idle') {
+            <button type="button" (click)="deletion.set('confirm')">Видалити поїздку</button>
+          }
+          @case ('confirm') {
+            <p>Видалити цю поїздку?</p>
+            <button type="button" (click)="deleteTrip()">Підтвердити видалення</button>
+            <button type="button" (click)="deletion.set('idle')">Скасувати</button>
+          }
+          @case ('deleting') {
+            <p role="status">Видалення поїздки…</p>
+          }
+        }
+      }
     }
-    <a [routerLink]="['/trips', details.trip.tripId, 'edit']">Редагувати поїздку</a>
   }
   @case ('invalid-id') {
     <p>Некоректний ідентифікатор поїздки.</p>

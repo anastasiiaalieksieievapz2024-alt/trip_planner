@@ -38,4 +38,7 @@ public sealed class UpdateTripDto : TripWriteDto { }
 /// <summary>Дані поїздки, які повертає API.</summary>
 public sealed record TripReadDto(int TripId, string TripName, string Destination, DateOnly StartDate,
     DateOnly EndDate, string? Description, int TripCategoryId, string Category,
-    int? RouteId = null, int? SourceRouteId = null, bool IsPublic = false);
+    int? RouteId = null, int? SourceRouteId = null, bool IsPublic = false,
+    bool CanManage = false, string? PlanningNotes = null);
+
+public sealed record TripCategoryReadDto(int TripCategoryId, string Name);

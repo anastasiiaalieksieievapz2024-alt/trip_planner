@@ -27,6 +27,7 @@ export const routes: Routes = [
   {
     path: 'trips/:tripId/edit',
     canActivate: [tripOwnerGuard],
+    resolve: { result: tripResolver },
     loadComponent: () => import('./features/trips/trip-form/trip-form').then((m) => m.TripForm),
     data: { mode: 'edit' },
     title: 'Редагування поїздки | Trip Planner',

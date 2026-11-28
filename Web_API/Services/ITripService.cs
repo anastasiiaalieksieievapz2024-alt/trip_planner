@@ -6,6 +6,8 @@ namespace Web_API.Services;
 /// <summary>Виконує бізнес-операції з поїздками для API.</summary>
 public interface ITripService
 {
+    Task<IReadOnlyList<TripCategoryReadDto>> GetCategoriesAsync(CancellationToken cancellationToken);
+
     Task<PagedResult<TripReadDto>> GetTripsAsync(
         ClaimsPrincipal user,
         TripCollectionQuery query,

@@ -11,6 +11,12 @@ namespace Web_API.Services;
 /// <summary>Реалізує бізнес-правила читання, авторизації та створення поїздок.</summary>
 public sealed class TripService(KpzDbContext db, PlannerAccess access) : ITripService
 {
+    public async Task<IReadOnlyList<TripCategoryReadDto>> GetCategoriesAsync(CancellationToken cancellationToken) =>
+        await db.TripCategories.AsNoTracking()
+            .OrderBy(category => category.Name).ThenBy(category => category.TripCategoryId)
+            .Select(category => new TripCategoryReadDto(category.TripCategoryId, category.Name))
+            .ToListAsync(cancellationToken);
+
     public async Task<PagedResult<TripReadDto>> GetTripsAsync(
         ClaimsPrincipal user,
         TripCollectionQuery query,
@@ -58,9 +64,11 @@ public sealed class TripService(KpzDbContext db, PlannerAccess access) : ITripSe
         int tripId,
         CancellationToken cancellationToken)
     {
-        if (await access.FindTripAsync(user, tripId, TripOperation.Read, cancellationToken) is null)
+        var visibleTrip = await access.FindTripAsync(user, tripId, TripOperation.Read, cancellationToken);
+        if (visibleTrip is null)
             return null;
 
+        var canManage = await access.AllowsAsync(user, visibleTrip, TripOperation.Manage);
         return await db.Trips.AsNoTracking().Where(trip => trip.TripId == tripId)
             .Select(trip => new TripReadDto(
                 trip.TripId,
@@ -71,7 +79,8 @@ public sealed class TripService(KpzDbContext db, PlannerAccess access) : ITripSe
                 trip.Description,
                 trip.TripCategoryId,
                 trip.Category.Name,
-                trip.Route == null ? null : trip.Route.RouteId, trip.SourceRouteId, trip.IsPublic))
+                trip.Route == null ? null : trip.Route.RouteId, trip.SourceRouteId, trip.IsPublic,
+                canManage, canManage ? trip.PlanningNotes : null))
             .SingleOrDefaultAsync(cancellationToken);
     }
 
@@ -131,7 +140,7 @@ public sealed class TripService(KpzDbContext db, PlannerAccess access) : ITripSe
         await db.SaveChangesAsync(cancellationToken);
 
         await db.Entry(trip).Reference(candidate => candidate.Category).LoadAsync(cancellationToken);
-        var response = DomainDtoMapper.ToReadDto(trip);
+        var response = DomainDtoMapper.ToReadDto(trip, canManage: true);
         return new TripCreationResult(TripCreationStatus.Created, response);
     }
 
@@ -161,7 +170,7 @@ public sealed class TripService(KpzDbContext db, PlannerAccess access) : ITripSe
         await db.SaveChangesAsync(cancellationToken);
         await db.Entry(trip).Reference(candidate => candidate.Category).LoadAsync(cancellationToken);
 
-        return new TripMutationResult(TripMutationStatus.Updated, DomainDtoMapper.ToReadDto(trip));
+        return new TripMutationResult(TripMutationStatus.Updated, DomainDtoMapper.ToReadDto(trip, canManage: true));
     }
 
     public async Task<bool> DeleteTripAsync(

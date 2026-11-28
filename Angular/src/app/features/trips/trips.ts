@@ -9,6 +9,38 @@ export interface TripDetailsDto {
   startDate: string;
   endDate: string;
   description: string | null;
+  tripCategoryId: number;
+  category: string;
+  isPublic: boolean;
+  canManage: boolean;
+  planningNotes: string | null;
+}
+
+export interface TripWriteDto {
+  tripName: string;
+  destination: string;
+  startDate: string;
+  endDate: string;
+  description: string | null;
+  planningNotes: string | null;
+  tripCategoryId: number;
+  isPublic: boolean;
+}
+
+export interface TripCategoryDto {
+  tripCategoryId: number;
+  name: string;
+}
+
+interface TripPage {
+  items: TripDetailsDto[];
+  totalPages: number;
+}
+
+interface RouteTemplateDto {
+  routeId: number;
+  name: string;
+  tripId: number | null;
 }
 
 interface PlannerAccount {
@@ -24,8 +56,36 @@ interface TripMember {
 export class TripsService {
   private readonly api = inject(ApiClient);
 
+  list(page: number, destination: string) {
+    const query = new URLSearchParams({ page: String(page) });
+    if (destination) query.set('destination', destination);
+    return this.api.get<TripPage>(`/api/trips?${query}`);
+  }
+
   getById(tripId: number) {
     return this.api.get<TripDetailsDto>(`/api/trips/${tripId}`);
+  }
+
+  create(trip: TripWriteDto & { routeId: number }) {
+    return this.api.post<TripDetailsDto>('/api/trips', trip);
+  }
+
+  update(tripId: number, trip: TripWriteDto) {
+    return this.api.put<TripDetailsDto>(`/api/trips/${tripId}`, trip);
+  }
+
+  delete(tripId: number) {
+    return this.api.delete(`/api/trips/${tripId}`);
+  }
+
+  categories() {
+    return this.api.get<TripCategoryDto[]>('/api/trips/categories');
+  }
+
+  routeTemplates() {
+    return this.api.get<RouteTemplateDto[]>('/api/routes').pipe(
+      map((routes) => routes.filter((route) => route.tripId == null)),
+    );
   }
 
   isOwner(tripId: number) {

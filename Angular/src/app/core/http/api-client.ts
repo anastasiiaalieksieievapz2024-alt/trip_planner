@@ -10,10 +10,33 @@ export class ApiClient {
   private readonly session = inject(AuthSession);
 
   get<T>(path: `/api/${string}`) {
+    return this.request<T>('GET', path);
+  }
+
+  post<T>(path: `/api/${string}`, body: object) {
+    return this.request<T>('POST', path, body);
+  }
+
+  put<T>(path: `/api/${string}`, body: object) {
+    return this.request<T>('PUT', path, body);
+  }
+
+  delete(path: `/api/${string}`) {
+    return this.request<void>('DELETE', path);
+  }
+
+  private request<T>(
+    method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+    path: `/api/${string}`,
+    body?: object,
+  ) {
     return this.session.token().pipe(
       switchMap((token) =>
         token
-          ? this.http.get<T>(path, { headers: { Authorization: `Bearer ${token}` } })
+          ? this.http.request<T>(method, path, {
+              body,
+              headers: { Authorization: `Bearer ${token}` },
+            })
           : throwError(
               () => new ApiRequestError(new HttpErrorResponse({ status: 401, url: path })),
             ),

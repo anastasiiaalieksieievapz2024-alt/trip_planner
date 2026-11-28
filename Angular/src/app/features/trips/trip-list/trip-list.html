@@ -1,2 +1,54 @@
 <h2>Список поїздок</h2>
 <a routerLink="/trips/new">Створити поїздку</a>
+
+<form role="search" aria-label="Пошук поїздок" (submit)="applyFilter($event)">
+  <label for="trip-destination-filter">Місце призначення</label>
+  <input
+    #destinationInput
+    id="trip-destination-filter"
+    type="search"
+    [value]="destinationDraft()"
+    (input)="destinationDraft.set(destinationInput.value)"
+  />
+  <button type="submit">Знайти</button>
+  @if (destinationDraft() || appliedDestination()) {
+    <button type="button" (click)="clearFilter()">Скинути</button>
+  }
+</form>
+
+@if (collection.isLoading()) {
+  <p role="status">Завантаження поїздок…</p>
+} @else if (collection.error()) {
+  <p role="alert">Не вдалося завантажити список поїздок.</p>
+  <button type="button" (click)="collection.reload()">Спробувати ще раз</button>
+} @else if (collection.hasValue()) {
+  @let data = collection.value();
+  <ul>
+    @for (trip of data.items; track trip.tripId) {
+      <li>
+        <a [routerLink]="['/trips', trip.tripId]">{{ trip.tripName }}</a>
+        <span> · {{ trip.destination }} · {{ trip.category }}</span>
+        <span> · {{ trip.startDate | tripDateRange: trip.endDate }}</span>
+      </li>
+    } @empty {
+      <li>
+        @if (appliedDestination()) {
+          Немає поїздок за місцем призначення «{{ appliedDestination() }}».
+        } @else {
+          Поїздок на цій сторінці немає.
+        }
+      </li>
+    }
+  </ul>
+  @if (page() > 1 || data.totalPages > 1) {
+    <nav aria-label="Сторінки списку поїздок">
+      <button type="button" [disabled]="page() <= 1" (click)="changePage(-1)">
+        Попередня
+      </button>
+      <span> Сторінка {{ page() }} </span>
+      <button type="button" [disabled]="page() >= data.totalPages" (click)="changePage(1)">
+        Наступна
+      </button>
+    </nav>
+  }
+}

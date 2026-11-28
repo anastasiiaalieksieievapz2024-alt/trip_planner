@@ -6,10 +6,11 @@ namespace Web_API.Mappings;
 /// <summary>Ручний мапінг між EF доменними сутностями та API DTO.</summary>
 public static class DomainDtoMapper
 {
-    public static TripReadDto ToReadDto(Trip trip) => new(
+    public static TripReadDto ToReadDto(Trip trip, bool canManage) => new(
         trip.TripId, trip.TripName, trip.Destination, trip.StartDate, trip.EndDate,
         trip.Description, trip.TripCategoryId, trip.Category.Name,
-        trip.Route?.RouteId, trip.SourceRouteId, trip.IsPublic);
+        trip.Route?.RouteId, trip.SourceRouteId, trip.IsPublic,
+        canManage, canManage ? trip.PlanningNotes : null);
 
     public static void Apply(TripWriteDto source, Trip target)
     {

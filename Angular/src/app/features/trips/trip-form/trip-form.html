@@ -1,11 +1,190 @@
-@if (mode() === 'edit') {
-  <h1>Редагування поїздки</h1>
-  @if (id(); as tripId) {
-    <p>Поїздка № {{ tripId }}</p>
-  } @else {
-    <p>Некоректний ідентифікатор поїздки.</p>
+@let creating = mode() === 'create';
+@let editResult = result();
+<h1>{{ creating ? 'Нова поїздка' : 'Редагування поїздки' }}</h1>
+
+@if (!creating && editResult?.status === 'invalid-id') {
+  <p role="alert">Некоректний ідентифікатор поїздки.</p>
+} @else if (!creating && (editResult?.status !== 'loaded' || !editResult.trip.canManage)) {
+  <p role="alert">Не вдалося відкрити поїздку для редагування.</p>
+} @else if (options.isLoading()) {
+  <p role="status">Завантаження даних форми…</p>
+} @else if (options.error()) {
+  <p role="alert">Не вдалося завантажити довідкові дані.</p>
+  <button type="button" (click)="options.reload()">Спробувати ще раз</button>
+} @else if (options.hasValue()) {
+  @let lists = options.value();
+  @if (errors().length) {
+    <ul role="alert">
+      @for (error of errors(); track $index) {
+        <li>{{ error }}</li>
+      }
+    </ul>
   }
-} @else {
-  <h1>Нова поїздка</h1>
+  @if (serverValidationErrors().length) {
+    <section role="alert" aria-labelledby="server-validation-heading">
+      <h2 id="server-validation-heading">Помилки серверної перевірки</h2>
+      <ul>
+        @for (error of serverValidationErrors(); track $index) {
+          <li>{{ error }}</li>
+        }
+      </ul>
+    </section>
+  }
+  @if (!lists.categories.length) {
+    <p>У довіднику немає категорій поїздок.</p>
+  }
+  @if (creating && !lists.routes.length) {
+    <p>Немає доступних шаблонів маршрутів. Вибір стане доступним, коли в API буде шаблон.</p>
+  }
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <fieldset [disabled]="saving()">
+      <legend>Дані поїздки</legend>
+      @let nameError = fieldError('tripName');
+      <p>
+        <label>
+          Назва
+          <input
+            formControlName="tripName"
+            required
+            maxlength="150"
+            [attr.aria-invalid]="nameError ? 'true' : null"
+            [attr.aria-describedby]="nameError ? 'trip-name-error' : null"
+          />
+        </label>
+      </p>
+      @if (nameError) {
+        <p id="trip-name-error">{{ nameError }}</p>
+      }
+      @let destinationError = fieldError('destination');
+      <p>
+        <label>
+          Місце призначення
+          <input
+            formControlName="destination"
+            required
+            maxlength="200"
+            [attr.aria-invalid]="destinationError ? 'true' : null"
+            [attr.aria-describedby]="destinationError ? 'trip-destination-error' : null"
+          />
+        </label>
+      </p>
+      @if (destinationError) {
+        <p id="trip-destination-error">{{ destinationError }}</p>
+      }
+      @let startError = fieldError('startDate');
+      <p>
+        <label>
+          Дата початку
+          <input
+            type="date"
+            formControlName="startDate"
+            required
+            [attr.aria-invalid]="startError ? 'true' : null"
+            [attr.aria-describedby]="startError ? 'trip-start-error' : null"
+          />
+        </label>
+      </p>
+      @if (startError) {
+        <p id="trip-start-error">{{ startError }}</p>
+      }
+      @let endError = fieldError('endDate');
+      <p>
+        <label>
+          Дата завершення
+          <input
+            type="date"
+            formControlName="endDate"
+            required
+            [attr.aria-invalid]="endError ? 'true' : null"
+            [attr.aria-describedby]="endError ? 'trip-end-error' : null"
+          />
+        </label>
+      </p>
+      @if (endError) {
+        <p id="trip-end-error">{{ endError }}</p>
+      }
+      @let categoryError = fieldError('tripCategoryId');
+      <p>
+        <label>
+          Категорія
+          <select
+            formControlName="tripCategoryId"
+            required
+            [attr.aria-invalid]="categoryError ? 'true' : null"
+            [attr.aria-describedby]="categoryError ? 'trip-category-error' : null"
+          >
+            <option [ngValue]="0" disabled>Виберіть категорію</option>
+            @for (category of lists.categories; track category.tripCategoryId) {
+              <option [ngValue]="category.tripCategoryId">{{ category.name }}</option>
+            }
+          </select>
+        </label>
+      </p>
+      @if (categoryError) {
+        <p id="trip-category-error">{{ categoryError }}</p>
+      }
+      @if (creating) {
+        @let routeError = fieldError('routeId');
+        <p>
+          <label>
+            Шаблон маршруту
+            <select
+              formControlName="routeId"
+              required
+              [attr.aria-invalid]="routeError ? 'true' : null"
+              [attr.aria-describedby]="routeError ? 'trip-route-error' : null"
+            >
+              <option [ngValue]="0" disabled>Виберіть шаблон</option>
+              @for (route of lists.routes; track route.routeId) {
+                <option [ngValue]="route.routeId">{{ route.name }}</option>
+              }
+            </select>
+          </label>
+        </p>
+        @if (routeError) {
+          <p id="trip-route-error">{{ routeError }}</p>
+        }
+      }
+      @let descriptionError = fieldError('description');
+      <p>
+        <label>
+          Опис
+          <textarea
+            formControlName="description"
+            maxlength="2000"
+            [attr.aria-invalid]="descriptionError ? 'true' : null"
+            [attr.aria-describedby]="descriptionError ? 'trip-description-error' : null"
+          ></textarea>
+        </label>
+      </p>
+      @if (descriptionError) {
+        <p id="trip-description-error">{{ descriptionError }}</p>
+      }
+      @let notesError = fieldError('planningNotes');
+      <p>
+        <label>
+          Нотатки
+          <textarea
+            formControlName="planningNotes"
+            maxlength="1000"
+            [attr.aria-invalid]="notesError ? 'true' : null"
+            [attr.aria-describedby]="notesError ? 'trip-notes-error' : null"
+          ></textarea>
+        </label>
+      </p>
+      @if (notesError) {
+        <p id="trip-notes-error">{{ notesError }}</p>
+      }
+      <p>
+        <label><input type="checkbox" formControlName="isPublic" /> Відкрита поїздка</label>
+      </p>
+      <button
+        type="submit"
+        [disabled]="!lists.categories.length || (creating && !lists.routes.length)"
+      >
+        {{ saving() ? 'Збереження…' : creating ? 'Створити поїздку' : 'Зберегти зміни' }}
+      </button>
+    </fieldset>
+  </form>
 }
 <p><a routerLink="/trips">До списку поїздок</a></p>

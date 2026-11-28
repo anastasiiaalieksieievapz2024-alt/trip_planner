@@ -12,6 +12,12 @@ namespace Web_API.Controllers;
 [Produces("application/json")]
 public sealed class TripsController(ITripService tripService) : ControllerBase
 {
+    /// <summary>Повертає довідник категорій поїздок.</summary>
+    [HttpGet("categories")]
+    [Authorize(Policy = AuthorizationPolicies.ReadTrips)]
+    [ProducesResponseType<IReadOnlyList<TripCategoryReadDto>>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<TripCategoryReadDto>>> GetCategories(CancellationToken cancellationToken) =>
+        Ok(await tripService.GetCategoriesAsync(cancellationToken));
 
     /// <summary>Повертає поїздки, якими володіє користувач або до яких його додано як учасника.</summary>
     /// <param name="query">Параметри сторінки, фільтрації та сортування.</param>
