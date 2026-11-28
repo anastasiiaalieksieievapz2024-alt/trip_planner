@@ -1,0 +1,8 @@
+<h1>Деталі поїздки</h1>
+@if (id(); as tripId) {
+  <p>Поїздка № {{ tripId }}</p>
+  <a [routerLink]="['/trips', tripId, 'edit']">Редагувати поїздку</a>
+} @else {
+  <p>Некоректний ідентифікатор поїздки.</p>
+}
+<p><a routerLink="/trips">До списку поїздок</a></p>
