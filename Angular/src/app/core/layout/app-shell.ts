@@ -1,6 +1,6 @@
 import { AsyncPipe } from '@angular/common';
 import { Component, inject } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { Router, RouterOutlet } from '@angular/router';
 import { AuthSession } from '../auth/auth-session';
 
 @Component({
@@ -10,6 +10,7 @@ import { AuthSession } from '../auth/auth-session';
 })
 export class AppShell {
   protected readonly session = inject(AuthSession);
+  protected readonly currentNavigation = inject(Router).currentNavigation;
 
   protected signOut() {
     this.session.signOut().subscribe();

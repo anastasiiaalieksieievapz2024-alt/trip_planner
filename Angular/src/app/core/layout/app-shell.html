@@ -4,6 +4,9 @@
     <button type="button" (click)="signOut()">Вийти</button>
   }
 </header>
-<main>
+@if (currentNavigation()) {
+  <p role="status">Завантаження сторінки…</p>
+}
+<main [attr.aria-busy]="currentNavigation() ? 'true' : null">
   <router-outlet />
 </main>

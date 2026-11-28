@@ -23,23 +23,22 @@
   <button type="button" (click)="collection.reload()">Спробувати ще раз</button>
 } @else if (collection.hasValue()) {
   @let data = collection.value();
-  <ul>
-    @for (trip of data.items; track trip.tripId) {
-      <li>
-        <a [routerLink]="['/trips', trip.tripId]">{{ trip.tripName }}</a>
-        <span> · {{ trip.destination }} · {{ trip.category }}</span>
-        <span> · {{ trip.startDate | tripDateRange: trip.endDate }}</span>
-      </li>
-    } @empty {
-      <li>
-        @if (appliedDestination()) {
-          Немає поїздок за місцем призначення «{{ appliedDestination() }}».
-        } @else {
-          Поїздок на цій сторінці немає.
-        }
-      </li>
-    }
-  </ul>
+  @if (data.items.length) {
+    <p role="status">Знайдено поїздок: {{ data.totalCount }}</p>
+    <ul>
+      @for (trip of data.items; track trip.tripId) {
+        <li>
+          <a [routerLink]="['/trips', trip.tripId]">{{ trip.tripName }}</a>
+          <span> · {{ trip.destination }} · {{ trip.category }}</span>
+          <span> · {{ trip.startDate | tripDateRange: trip.endDate }}</span>
+        </li>
+      }
+    </ul>
+  } @else if (appliedDestination()) {
+    <p role="status">Немає поїздок за місцем призначення «{{ appliedDestination() }}».</p>
+  } @else {
+    <p role="status">Поїздок на цій сторінці немає.</p>
+  }
   @if (page() > 1 || data.totalPages > 1) {
     <nav aria-label="Сторінки списку поїздок">
       <button type="button" [disabled]="page() <= 1" (click)="changePage(-1)">

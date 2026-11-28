@@ -1,6 +1,6 @@
 @let creating = mode() === 'create';
 @let editResult = result();
-<h1>{{ creating ? 'Нова поїздка' : 'Редагування поїздки' }}</h1>
+<app-page-heading [title]="creating ? 'Нова поїздка' : 'Редагування поїздки'" />
 
 @if (!creating && editResult?.status === 'invalid-id') {
   <p role="alert">Некоректний ідентифікатор поїздки.</p>
@@ -31,12 +31,15 @@
     </section>
   }
   @if (!lists.categories.length) {
-    <p>У довіднику немає категорій поїздок.</p>
+    <p role="status">У довіднику немає категорій поїздок.</p>
   }
   @if (creating && !lists.routes.length) {
-    <p>Немає доступних шаблонів маршрутів. Вибір стане доступним, коли в API буде шаблон.</p>
+    <p role="status">Немає доступних шаблонів маршрутів.</p>
   }
-  <form [formGroup]="form" (ngSubmit)="save()">
+  @if (saving()) {
+    <p role="status">Збереження поїздки…</p>
+  }
+  <form [formGroup]="form" (ngSubmit)="save()" [attr.aria-busy]="saving() ? 'true' : null">
     <fieldset [disabled]="saving()">
       <legend>Дані поїздки</legend>
       @let nameError = fieldError('tripName');
@@ -45,6 +48,7 @@
           Назва
           <input
             formControlName="tripName"
+            [appAutofocus]="creating"
             required
             maxlength="150"
             [attr.aria-invalid]="nameError ? 'true' : null"
@@ -182,7 +186,7 @@
         type="submit"
         [disabled]="!lists.categories.length || (creating && !lists.routes.length)"
       >
-        {{ saving() ? 'Збереження…' : creating ? 'Створити поїздку' : 'Зберегти зміни' }}
+        {{ creating ? 'Створити поїздку' : 'Зберегти зміни' }}
       </button>
     </fieldset>
   </form>

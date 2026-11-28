@@ -1,13 +1,14 @@
 import { Component, DestroyRef, effect, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
+import { PageHeading } from '../../../shared/page-heading/page-heading';
 import { TripDateRangePipe } from '../trip-date-range-pipe';
 import { tripRequestMessages } from '../trip-request-messages';
 import { TripDetailsResult } from '../trip-resolver';
 import { TripsService } from '../trips';
 
 @Component({
-  imports: [RouterLink, TripDateRangePipe],
+  imports: [RouterLink, TripDateRangePipe, PageHeading],
   selector: 'app-trip-details',
   styleUrl: './trip-details.css',
   templateUrl: './trip-details.html',

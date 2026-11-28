@@ -1,9 +1,10 @@
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { catchError, throwError } from 'rxjs';
 import { ApiRequestError } from './api-request-error';
+import { isApiUrl } from './api-url';
 
 export const apiErrorInterceptor: HttpInterceptorFn = (request, next) => {
-  if (!request.url.startsWith('/api/')) {
+  if (!isApiUrl(request.url)) {
     return next(request);
   }
 

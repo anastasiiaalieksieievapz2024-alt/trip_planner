@@ -4,13 +4,15 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
 import { ApiRequestError } from '../../../core/http/api-request-error';
+import { Autofocus } from '../../../shared/directives/autofocus';
+import { PageHeading } from '../../../shared/page-heading/page-heading';
 import { TripDetailsResult } from '../trip-resolver';
 import { tripRequestMessages } from '../trip-request-messages';
 import { TripsService, TripWriteDto } from '../trips';
 import { nonBlank, tripDateRange } from './trip-form-validators';
 
 @Component({
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, Autofocus, PageHeading],
   selector: 'app-trip-form',
   styleUrl: './trip-form.css',
   templateUrl: './trip-form.html',

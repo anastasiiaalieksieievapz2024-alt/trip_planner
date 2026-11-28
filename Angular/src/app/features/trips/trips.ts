@@ -34,6 +34,7 @@ export interface TripCategoryDto {
 
 interface TripPage {
   items: TripDetailsDto[];
+  totalCount: number;
   totalPages: number;
 }
 
@@ -59,42 +60,42 @@ export class TripsService {
   list(page: number, destination: string) {
     const query = new URLSearchParams({ page: String(page) });
     if (destination) query.set('destination', destination);
-    return this.api.get<TripPage>(`/api/trips?${query}`);
+    return this.api.get<TripPage>(`/trips?${query}`);
   }
 
   getById(tripId: number) {
-    return this.api.get<TripDetailsDto>(`/api/trips/${tripId}`);
+    return this.api.get<TripDetailsDto>(`/trips/${tripId}`);
   }
 
   create(trip: TripWriteDto & { routeId: number }) {
-    return this.api.post<TripDetailsDto>('/api/trips', trip);
+    return this.api.post<TripDetailsDto>('/trips', trip);
   }
 
   update(tripId: number, trip: TripWriteDto) {
-    return this.api.put<TripDetailsDto>(`/api/trips/${tripId}`, trip);
+    return this.api.put<TripDetailsDto>(`/trips/${tripId}`, trip);
   }
 
   delete(tripId: number) {
-    return this.api.delete(`/api/trips/${tripId}`);
+    return this.api.delete(`/trips/${tripId}`);
   }
 
   categories() {
-    return this.api.get<TripCategoryDto[]>('/api/trips/categories');
+    return this.api.get<TripCategoryDto[]>('/trips/categories');
   }
 
   routeTemplates() {
-    return this.api.get<RouteTemplateDto[]>('/api/routes').pipe(
+    return this.api.get<RouteTemplateDto[]>('/routes').pipe(
       map((routes) => routes.filter((route) => route.tripId == null)),
     );
   }
 
   isOwner(tripId: number) {
-    return this.api.get<PlannerAccount>('/api/test/protected').pipe(
+    return this.api.get<PlannerAccount>('/test/protected').pipe(
       switchMap(({ plannerUserId }) =>
         plannerUserId == null
           ? of(false)
           : this.api
-              .get<{ items: TripMember[] }>(`/api/trips/${tripId}/members?role=Owner&pageSize=1`)
+              .get<{ items: TripMember[] }>(`/trips/${tripId}/members?role=Owner&pageSize=1`)
               .pipe(
                 map(({ items }) =>
                   items.some(({ userId, role }) => userId === plannerUserId && role === 'Owner'),

@@ -60,7 +60,7 @@ describe('App', () => {
     fixture.detectChanges();
     const http = TestBed.inject(HttpTestingController);
     const request = await vi.waitFor(() => http.expectOne('/api/trips?page=1'));
-    request.flush({ items: [trip], totalPages: 2 });
+    request.flush({ items: [trip], totalCount: 11, totalPages: 2 });
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -76,10 +76,57 @@ describe('App', () => {
     nextPage?.click();
     fixture.detectChanges();
     const secondPage = await vi.waitFor(() => http.expectOne('/api/trips?page=2'));
-    secondPage.flush({ items: [], totalPages: 2 });
+    secondPage.flush({ items: [], totalCount: 11, totalPages: 2 });
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(compiled.querySelector('app-trip-list li')?.textContent).toContain('Поїздок');
+    expect(compiled.querySelector('app-trip-list [role="status"]')?.textContent).toContain(
+      'Поїздок на цій сторінці немає.',
+    );
+  });
+
+  it('renders list loading, error, empty and success through retries and filtering', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await TestBed.inject(Router).navigateByUrl('/trips');
+    fixture.detectChanges();
+
+    const http = TestBed.inject(HttpTestingController);
+    const page = fixture.nativeElement as HTMLElement;
+    const list = page.querySelector('app-trip-list')!;
+    const first = await vi.waitFor(() => http.expectOne('/api/trips?page=1'));
+    fixture.detectChanges();
+    expect(list.querySelector('[role="status"]')?.textContent).toContain('Завантаження поїздок');
+    first.flush(null, { status: 500, statusText: 'Internal Server Error' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(list.querySelector('[role="alert"]')?.textContent).toContain('Не вдалося завантажити');
+    const retry = list.querySelector<HTMLButtonElement>('[role="alert"] + button')!;
+    retry.click();
+    fixture.detectChanges();
+    const retried = await vi.waitFor(() => http.expectOne('/api/trips?page=1'));
+    fixture.detectChanges();
+    expect(list.querySelector('[role="status"]')?.textContent).toContain('Завантаження поїздок');
+    retried.flush({ items: [], totalCount: 0, totalPages: 0 });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(list.querySelector('[role="status"]')?.textContent).toContain('Поїздок на цій сторінці немає.');
+    expect(list.querySelector('[role="alert"]')).toBeNull();
+
+    const form = list.querySelector<HTMLFormElement>('form[role="search"]')!;
+    const input = form.querySelector<HTMLInputElement>('input')!;
+    input.value = 'Львів';
+    input.dispatchEvent(new Event('input'));
+    submit(form);
+    fixture.detectChanges();
+    const search = await vi.waitFor(() =>
+      http.expectOne((request) => request.url.startsWith('/api/trips?page=1&destination=')),
+    );
+    search.flush({ items: [trip], totalCount: 1, totalPages: 1 });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(list.querySelector('[role="status"]')?.textContent).toContain('Знайдено поїздок: 1');
+    expect(list.querySelector('li')?.textContent).toContain(trip.tripName);
   });
 
   it('applies and clears a destination filter on page one', async () => {
@@ -91,6 +138,7 @@ describe('App', () => {
     const http = TestBed.inject(HttpTestingController);
     (await vi.waitFor(() => http.expectOne('/api/trips?page=1'))).flush({
       items: [trip],
+      totalCount: 11,
       totalPages: 2,
     });
     await fixture.whenStable();
@@ -101,6 +149,7 @@ describe('App', () => {
     fixture.detectChanges();
     (await vi.waitFor(() => http.expectOne('/api/trips?page=2'))).flush({
       items: [],
+      totalCount: 11,
       totalPages: 2,
     });
     await fixture.whenStable();
@@ -123,15 +172,16 @@ describe('App', () => {
       }),
     );
     expect(new URL(filtered.request.url, 'http://localhost').searchParams.get('page')).toBe('1');
-    filtered.flush({ items: [], totalPages: 0 });
+    filtered.flush({ items: [], totalCount: 0, totalPages: 0 });
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(page.querySelector('app-trip-list li')?.textContent).toContain(destination);
+    expect(page.querySelector('app-trip-list [role="status"]')?.textContent).toContain(destination);
 
     form.querySelector<HTMLButtonElement>('button[type="button"]')!.click();
     fixture.detectChanges();
     (await vi.waitFor(() => http.expectOne('/api/trips?page=1'))).flush({
       items: [trip],
+      totalCount: 11,
       totalPages: 2,
     });
     await fixture.whenStable();
@@ -207,6 +257,12 @@ describe('App', () => {
     const http = TestBed.inject(HttpTestingController);
     const navigation = router.navigateByUrl('/trips/12');
     const request = await vi.waitFor(() => http.expectOne('/api/trips/12'));
+    fixture.detectChanges();
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelector('app-shell > [role="status"]')?.textContent).toContain(
+      'Завантаження сторінки',
+    );
+    expect(page.querySelector('main')?.getAttribute('aria-busy')).toBe('true');
     expect(router.url).toBe('/');
     expect(request.request.method).toBe('GET');
     expect(request.request.headers.get('Authorization')).toBe(`Bearer ${token}`);
@@ -214,7 +270,9 @@ describe('App', () => {
     await navigation;
     fixture.detectChanges();
 
-    const main = (fixture.nativeElement as HTMLElement).querySelector('main');
+    const main = page.querySelector('main');
+    expect(main?.hasAttribute('aria-busy')).toBe(false);
+    expect(main?.querySelector('app-page-heading h1')?.textContent).toBe('Деталі поїздки');
     expect(main?.textContent).toContain('Подорож до Львова');
     expect(main?.textContent).toContain('28.11.2026 – 30.11.2026');
     expect(main?.textContent).toContain(trip.category);
@@ -237,6 +295,8 @@ describe('App', () => {
 
   it('creates a trip from the form with the selected category and route template', async () => {
     const { fixture, http, router, page, form } = await openCreateForm();
+    expect(page.querySelector('app-page-heading h1')?.textContent).toBe('Нова поїздка');
+    expect(form.ownerDocument.activeElement).toBe(form.querySelector('[formControlName="tripName"]'));
     expect(form.textContent).toContain('Шаблон подорожі');
     expect(form.textContent).not.toContain('Копія маршруту');
     fillCreateForm(form);
@@ -245,6 +305,9 @@ describe('App', () => {
     const create = await vi.waitFor(() =>
       http.expectOne({ method: 'POST', url: '/api/trips' }),
     );
+    fixture.detectChanges();
+    expect(form.getAttribute('aria-busy')).toBe('true');
+    expect(page.querySelector('main [role="status"]')?.textContent).toContain('Збереження поїздки');
     expect(create.request.body).toMatchObject({ tripCategoryId: 1, routeId: 4, tripName: trip.tripName });
     expect(create.request.headers.get('Authorization')).toBe(`Bearer ${token}`);
     create.flush(trip, { status: 201, statusText: 'Created' });
@@ -318,6 +381,8 @@ describe('App', () => {
 
     const page = fixture.nativeElement as HTMLElement;
     const form = page.querySelector('form')!;
+    expect(page.querySelector('app-page-heading h1')?.textContent).toBe('Редагування поїздки');
+    expect(form.ownerDocument.activeElement).not.toBe(form.querySelector('[formControlName="tripName"]'));
     expect(form.querySelector<HTMLInputElement>('[formControlName="tripName"]')?.value).toBe(trip.tripName);
     setField(form, 'tripName', 'Оновлена поїздка');
     form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
