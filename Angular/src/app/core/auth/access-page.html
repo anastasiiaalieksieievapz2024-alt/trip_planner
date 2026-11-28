@@ -1,0 +1,14 @@
+@if (mode() === 'sign-in') {
+  <h1>Вхід до Trip Planner</h1>
+  @if (session.configured) {
+    <button type="button" (click)="signIn()">Увійти через Auth0</button>
+    @if (loginError()) {
+      <p role="alert">Не вдалося почати вхід. Спробуйте ще раз.</p>
+    }
+  } @else {
+    <p>Вхід стане доступним після налаштування Auth0.</p>
+  }
+} @else {
+  <h1>Доступ до сторінки обмежено</h1>
+  <a routerLink="/trips">До списку поїздок</a>
+}

@@ -1,4 +1,9 @@
-<header>Trip Planner</header>
+<header>
+  Trip Planner
+  @if (session.isAuthenticated$ | async) {
+    <button type="button" (click)="signOut()">Вийти</button>
+  }
+</header>
 <main>
   <router-outlet />
 </main>

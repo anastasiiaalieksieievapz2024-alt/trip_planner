@@ -1,8 +1,33 @@
 <h1>Деталі поїздки</h1>
-@if (id(); as tripId) {
-  <p>Поїздка № {{ tripId }}</p>
-  <a [routerLink]="['/trips', tripId, 'edit']">Редагувати поїздку</a>
-} @else {
-  <p>Некоректний ідентифікатор поїздки.</p>
+@let details = result();
+@switch (details.status) {
+  @case ('loaded') {
+    <h2>{{ details.trip.tripName }}</h2>
+    <p>Поїздка № {{ details.trip.tripId }}</p>
+    <p>Місце призначення: {{ details.trip.destination }}</p>
+    <p>Дати: {{ details.trip.startDate | tripDateRange: details.trip.endDate }}</p>
+    @if (details.trip.description) {
+      <p>{{ details.trip.description }}</p>
+    }
+    <a [routerLink]="['/trips', details.trip.tripId, 'edit']">Редагувати поїздку</a>
+  }
+  @case ('invalid-id') {
+    <p>Некоректний ідентифікатор поїздки.</p>
+  }
+  @case ('unauthorized') {
+    <p>Сеанс завершився. Увійдіть знову, щоб переглянути поїздку.</p>
+  }
+  @case ('forbidden') {
+    <p>Доступ до цієї поїздки обмежено.</p>
+  }
+  @case ('not-found') {
+    <p>Поїздку не знайдено або вона вам недоступна.</p>
+  }
+  @case ('network') {
+    <p>Немає зв’язку з API. Спробуйте ще раз.</p>
+  }
+  @case ('failed') {
+    <p>Не вдалося завантажити поїздку. Спробуйте ще раз.</p>
+  }
 }
 <p><a routerLink="/trips">До списку поїздок</a></p>
