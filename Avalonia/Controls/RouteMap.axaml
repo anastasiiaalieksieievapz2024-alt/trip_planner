@@ -1,0 +1,49 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:TripPlanner.Avalonia.Controls"
+             x:Class="TripPlanner.Avalonia.Controls.RouteMap"
+             x:Name="MapRoot">
+    <Border Classes="map-panel" x:DataType="local:RouteMap" DataContext="{Binding #MapRoot}">
+        <Grid RowDefinitions="Auto,*,Auto">
+            <WrapPanel Margin="12,8">
+                <TextBlock Text="Карта маршруту" Classes="section-title" VerticalAlignment="Center" Margin="0,0,12,0" />
+                <WrapPanel>
+                    <Button Classes="secondary compact" Content="До точок" Command="{Binding FitCommand}" Margin="0,0,6,0" />
+                    <Button Classes="secondary compact" Content="{Binding ExpandLabel}" Command="{Binding ExpandCommand}" />
+                </WrapPanel>
+            </WrapPanel>
+            <Grid Grid.Row="1" ClipToBounds="True" MinHeight="155">
+                <local:MapViewport x:Name="Viewport" Focusable="True"
+                                   AutomationProperties.Name="Інтерактивна карта маршруту" />
+                <TextBlock IsVisible="{Binding !HasPoints}" Classes="muted"
+                           Text="Немає точок із координатами"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <StackPanel IsVisible="{Binding HasPoints}" Margin="10" Spacing="4"
+                            HorizontalAlignment="Left" VerticalAlignment="Top">
+                    <Button Classes="secondary compact zoom" Content="+" AutomationProperties.Name="Збільшити карту"
+                            Command="{Binding ZoomInCommand}" />
+                    <Button Classes="secondary compact zoom" Content="−" AutomationProperties.Name="Зменшити карту"
+                            Command="{Binding ZoomOutCommand}" />
+                </StackPanel>
+            </Grid>
+            <StackPanel Grid.Row="2" Margin="12,6" Spacing="4">
+                <TextBlock Classes="error" Text="Базова карта частково недоступна."
+                           IsVisible="{Binding #Viewport.TilesUnavailable}" />
+                <WrapPanel IsVisible="{Binding HasRoute}">
+                    <Button Classes="secondary compact" Content="Розрахувати шлях дорогами"
+                            Command="{Binding CalculateCommand}" Margin="0,0,6,4" />
+                    <TextBlock Classes="muted" Text="{Binding RouteStatus}" VerticalAlignment="Center" />
+                </WrapPanel>
+                <WrapPanel>
+                    <HyperlinkButton Classes="attribution" Content="© OpenStreetMap contributors"
+                                     NavigateUri="https://www.openstreetmap.org/copyright" />
+                    <HyperlinkButton Classes="attribution" Content="Виправити карту"
+                                     NavigateUri="https://www.openstreetmap.org/fixthemap" />
+                    <HyperlinkButton Classes="attribution" Content="FOSSGIS / OSRM"
+                                     NavigateUri="https://routing.openstreetmap.de/about.html" />
+                    <HyperlinkButton Classes="attribution" Content="BRouter" NavigateUri="https://brouter.de/brouter-web/" />
+                </WrapPanel>
+            </StackPanel>
+        </Grid>
+    </Border>
+</UserControl>

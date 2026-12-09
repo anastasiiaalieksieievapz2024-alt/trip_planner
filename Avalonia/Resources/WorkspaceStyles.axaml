@@ -1,0 +1,309 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Styles.Resources>
+        <Color x:Key="SystemAccentColor">#0b8969</Color>
+        <FontFamily x:Key="HeadingFont">avares://TripPlanner.Avalonia/Assets/Fonts#Montserrat</FontFamily>
+        <FontFamily x:Key="DisplayFont">avares://TripPlanner.Avalonia/Assets/Fonts#Cormorant Garamond SemiBold</FontFamily>
+        <SolidColorBrush x:Key="WorkspaceBackground" Color="#f4f0e8" />
+        <SolidColorBrush x:Key="WorkspaceSurface" Color="#faf7f0" />
+        <SolidColorBrush x:Key="WorkspaceBorder" Color="#d9d1c3" />
+        <SolidColorBrush x:Key="WorkspaceText" Color="#242a24" />
+        <SolidColorBrush x:Key="WorkspaceMuted" Color="#67695f" />
+        <SolidColorBrush x:Key="WorkspaceAccent" Color="#657456" />
+        <SolidColorBrush x:Key="WorkspaceOlive" Color="#181d15" />
+        <SolidColorBrush x:Key="WorkspaceRust" Color="#8c492b" />
+        <SolidColorBrush x:Key="NavigationSelected" Color="#e1f5ec" />
+        <SolidColorBrush x:Key="NavigationText" Color="#075743" />
+        <SolidColorBrush x:Key="NavigationAccent" Color="#0b8969" />
+        <LinearGradientBrush x:Key="TripHeroGradient" StartPoint="0%,100%" EndPoint="0%,5%">
+            <GradientStop Color="#ed081f1b" Offset="0" />
+            <GradientStop Color="#96102521" Offset="0.48" />
+            <GradientStop Color="#00081f1b" Offset="1" />
+        </LinearGradientBrush>
+    </Styles.Resources>
+
+    <Style Selector="Window.workspace">
+        <Setter Property="FontFamily" Value="fonts:Inter#Inter" />
+        <Setter Property="Foreground" Value="{StaticResource WorkspaceText}" />
+        <Setter Property="Background" Value="{StaticResource WorkspaceBackground}" />
+    </Style>
+    <Style Selector="Border.sidebar">
+        <Setter Property="Background" Value="White" />
+        <Setter Property="BorderBrush" Value="{StaticResource WorkspaceBorder}" />
+        <Setter Property="BorderThickness" Value="0,0,1,0" />
+        <Setter Property="Padding" Value="16,20" />
+    </Style>
+    <Style Selector="Border.brand-mark">
+        <Setter Property="Background" Value="#0a765a" />
+        <Setter Property="CornerRadius" Value="9" />
+        <Setter Property="Width" Value="34" />
+        <Setter Property="Height" Value="34" />
+    </Style>
+    <Style Selector="Border.topbar">
+        <Setter Property="Background" Value="White" />
+        <Setter Property="BorderBrush" Value="{StaticResource WorkspaceBorder}" />
+        <Setter Property="BorderThickness" Value="0,0,0,1" />
+        <Setter Property="Padding" Value="24,10" />
+        <Setter Property="MinHeight" Value="62" />
+    </Style>
+    <Style Selector="Border.panel, Border.map-panel">
+        <Setter Property="Background" Value="{StaticResource WorkspaceSurface}" />
+        <Setter Property="BorderBrush" Value="{StaticResource WorkspaceBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="14" />
+        <Setter Property="ClipToBounds" Value="True" />
+    </Style>
+    <Style Selector="Border.panel">
+        <Setter Property="Padding" Value="16" />
+    </Style>
+    <Style Selector="Border.notice">
+        <Setter Property="Background" Value="#e7e9de" />
+        <Setter Property="BorderBrush" Value="{StaticResource WorkspaceAccent}" />
+        <Setter Property="BorderThickness" Value="4,0,0,0" />
+        <Setter Property="CornerRadius" Value="5" />
+        <Setter Property="Padding" Value="12,8" />
+    </Style>
+    <Style Selector="Border.notice.error">
+        <Setter Property="Background" Value="#efe0d4" />
+        <Setter Property="BorderBrush" Value="{StaticResource WorkspaceRust}" />
+    </Style>
+    <Style Selector="Border.day-heading">
+        <Setter Property="Background" Value="#e7e9de" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Padding" Value="12,8" />
+    </Style>
+    <Style Selector="Expander.timeline-card">
+        <Setter Property="Background" Value="{StaticResource WorkspaceSurface}" />
+        <Setter Property="BorderBrush" Value="{StaticResource WorkspaceBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="10" />
+    </Style>
+    <Style Selector="Border.timeline-icon">
+        <Setter Property="Width" Value="34" />
+        <Setter Property="Height" Value="34" />
+        <Setter Property="CornerRadius" Value="17" />
+        <Setter Property="Background" Value="#dcebe0" />
+    </Style>
+    <Style Selector="Border.timeline-icon.transport">
+        <Setter Property="Background" Value="#dce9f8" />
+    </Style>
+    <Style Selector="Border.timeline-icon.accommodation">
+        <Setter Property="Background" Value="#eae2f4" />
+    </Style>
+    <Style Selector="Border.timeline-icon.transfer">
+        <Setter Property="Background" Value="#f2e8cc" />
+    </Style>
+    <Style Selector="Border.timeline-icon.meal">
+        <Setter Property="Background" Value="#f4e0e3" />
+    </Style>
+    <Style Selector="Border.tag">
+        <Setter Property="Background" Value="#e7e9de" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Padding" Value="8,3" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+    <Style Selector="Border.trip-hero">
+        <Setter Property="Background" Value="#0d493b" />
+        <Setter Property="CornerRadius" Value="18" />
+        <Setter Property="ClipToBounds" Value="True" />
+    </Style>
+    <Style Selector="Border.card-footer">
+        <Setter Property="BorderBrush" Value="{StaticResource WorkspaceBorder}" />
+        <Setter Property="BorderThickness" Value="0,1,0,0" />
+        <Setter Property="Padding" Value="12,9" />
+    </Style>
+
+    <Style Selector="TextBlock.brand, TextBlock.section-title, TextBlock.item-title">
+        <Setter Property="FontFamily" Value="{StaticResource HeadingFont}" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="Foreground" Value="{StaticResource WorkspaceText}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.brand">
+        <Setter Property="FontSize" Value="19" />
+    </Style>
+    <Style Selector="TextBlock.section-title">
+        <Setter Property="FontSize" Value="17" />
+    </Style>
+    <Style Selector="TextBlock.item-title">
+        <Setter Property="FontSize" Value="14" />
+    </Style>
+    <Style Selector="TextBlock.heading">
+        <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
+        <Setter Property="FontSize" Value="35" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{StaticResource WorkspaceText}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.page-heading">
+        <Setter Property="FontSize" Value="46" />
+    </Style>
+    <Style Selector="TextBlock.hero-title">
+        <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
+        <Setter Property="FontSize" Value="43" />
+        <Setter Property="Foreground" Value="White" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        <Setter Property="MaxLines" Value="2" />
+    </Style>
+    <Style Selector="TextBlock.hero-caption">
+        <Setter Property="Foreground" Value="White" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.card-title">
+        <Setter Property="FontSize" Value="16" />
+    </Style>
+    <Style Selector="TextBlock.badge-label">
+        <Setter Property="Foreground" Value="{StaticResource NavigationText}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.stat-value">
+        <Setter Property="Foreground" Value="#08654e" />
+        <Setter Property="FontSize" Value="24" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.muted">
+        <Setter Property="Foreground" Value="{StaticResource WorkspaceMuted}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.error">
+        <Setter Property="Foreground" Value="{StaticResource WorkspaceRust}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.record-meta">
+        <Setter Property="FontSize" Value="12" />
+    </Style>
+
+    <Style Selector="Button.primary, Button.secondary">
+        <Setter Property="MinHeight" Value="42" />
+        <Setter Property="Padding" Value="12,8" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.primary">
+        <Setter Property="Background" Value="{StaticResource WorkspaceOlive}" />
+        <Setter Property="Foreground" Value="{StaticResource WorkspaceSurface}" />
+    </Style>
+    <Style Selector="Button.primary:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="#343e2c" />
+        <Setter Property="Foreground" Value="{StaticResource WorkspaceSurface}" />
+    </Style>
+    <Style Selector="Button.secondary">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{StaticResource WorkspaceOlive}" />
+        <Setter Property="BorderBrush" Value="{StaticResource WorkspaceMuted}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Button.secondary:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource WorkspaceBorder}" />
+        <Setter Property="Foreground" Value="{StaticResource WorkspaceOlive}" />
+    </Style>
+    <Style Selector="Button.compact">
+        <Setter Property="MinHeight" Value="30" />
+        <Setter Property="Padding" Value="8,4" />
+        <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="Button.zoom">
+        <Setter Property="Background" Value="White" />
+        <Setter Property="FontSize" Value="18" />
+        <Setter Property="Width" Value="34" />
+    </Style>
+    <Style Selector="Button.profile-button">
+        <Setter Property="Background" Value="#f0f8f4" />
+        <Setter Property="Foreground" Value="{StaticResource WorkspaceText}" />
+        <Setter Property="MinHeight" Value="42" />
+        <Setter Property="Padding" Value="9,5" />
+        <Setter Property="CornerRadius" Value="8" />
+    </Style>
+    <Style Selector="Button.profile-button:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="#dff3ea" />
+    </Style>
+    <Style Selector="Border.profile-avatar">
+        <Setter Property="Background" Value="#087458" />
+        <Setter Property="Width" Value="28" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="CornerRadius" Value="14" />
+    </Style>
+    <Style Selector="Button.nav">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="3,0,0,0" />
+        <Setter Property="Foreground" Value="{StaticResource WorkspaceText}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
+        <Setter Property="Padding" Value="10,8" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="MinHeight" Value="42" />
+    </Style>
+    <Style Selector="Button.nav.active /template/ ContentPresenter, Button.nav:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource NavigationSelected}" />
+        <Setter Property="Foreground" Value="{StaticResource NavigationText}" />
+        <Setter Property="BorderBrush" Value="{StaticResource NavigationAccent}" />
+    </Style>
+    <Style Selector="HyperlinkButton.attribution">
+        <Setter Property="Foreground" Value="{StaticResource WorkspaceRust}" />
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Margin" Value="0,0,10,0" />
+    </Style>
+    <Style Selector="TextBox.form-field">
+        <Setter Property="MinHeight" Value="42" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Background" Value="{StaticResource WorkspaceSurface}" />
+        <Setter Property="BorderBrush" Value="{StaticResource WorkspaceMuted}" />
+    </Style>
+    <Style Selector="TextBox.form-field:focus">
+        <Setter Property="BorderBrush" Value="{StaticResource WorkspaceRust}" />
+    </Style>
+
+    <Style Selector="ListBox.records, ListBox.navigation">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+    </Style>
+    <Style Selector="ListBox.records ListBoxItem, ListBox.navigation ListBoxItem">
+        <Setter Property="Padding" Value="10,8" />
+        <Setter Property="Margin" Value="0,2" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="CornerRadius" Value="8" />
+    </Style>
+    <Style Selector="ListBox.records ListBoxItem:selected /template/ ContentPresenter">
+        <Setter Property="Background" Value="#e7e9de" />
+        <Setter Property="Foreground" Value="{StaticResource WorkspaceOlive}" />
+    </Style>
+    <Style Selector="ListBox.navigation ListBoxItem">
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="MinHeight" Value="42" />
+    </Style>
+    <Style Selector="ListBox.navigation ListBoxItem:selected /template/ ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource NavigationSelected}" />
+        <Setter Property="Foreground" Value="{StaticResource NavigationText}" />
+        <Setter Property="BorderBrush" Value="{StaticResource NavigationAccent}" />
+        <Setter Property="BorderThickness" Value="3,0,0,0" />
+    </Style>
+    <Style Selector="TabItem.detail-tab">
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{StaticResource WorkspaceMuted}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Padding" Value="12,8" />
+        <Setter Property="BorderThickness" Value="0,0,0,2" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="CornerRadius" Value="8,8,0,0" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
+                        Padding="{TemplateBinding Padding}">
+                    <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Header}" ContentTemplate="{TemplateBinding HeaderTemplate}"
+                                      Foreground="{TemplateBinding Foreground}" VerticalContentAlignment="Center" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="TabItem.detail-tab:selected, TabItem.detail-tab:pointerover">
+        <Setter Property="Background" Value="{StaticResource NavigationSelected}" />
+        <Setter Property="Foreground" Value="{StaticResource NavigationText}" />
+        <Setter Property="BorderBrush" Value="{StaticResource NavigationAccent}" />
+    </Style>
+</Styles>

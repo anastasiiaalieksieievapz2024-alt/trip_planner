@@ -1,0 +1,218 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:TripPlanner.Avalonia.ViewModels"
+             xmlns:models="using:TripPlanner.Avalonia.Models"
+             xmlns:controls="using:TripPlanner.Avalonia.Controls"
+             xmlns:views="using:TripPlanner.Avalonia.Views"
+             xmlns:converters="using:TripPlanner.Avalonia.Converters"
+             x:Class="TripPlanner.Avalonia.Views.TripDetailsView"
+             x:DataType="vm:TripsViewModel">
+    <UserControl.Resources>
+        <converters:TripCoverConverter x:Key="TripCover" />
+    </UserControl.Resources>
+    <ScrollViewer x:Name="DetailsScroll" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="12">
+            <Button Classes="secondary compact" Content="← Мої подорожі" Command="{Binding ShowTripListCommand}" />
+            <Border Classes="trip-hero">
+                <Grid Height="240">
+                    <Image Source="{Binding SelectedTrip?.CoverPath, Converter={StaticResource TripCover}}"
+                           Stretch="UniformToFill" />
+                    <Border Background="{StaticResource TripHeroGradient}" />
+                    <StackPanel Margin="24,18" VerticalAlignment="Bottom" Spacing="6">
+                        <Border Classes="tag">
+                            <TextBlock Classes="record-meta badge-label" Text="{Binding SelectedTrip?.StatusLabel}" />
+                        </Border>
+                        <TextBlock Classes="hero-title" Text="{Binding SelectedTrip?.Name}" />
+                        <TextBlock Classes="hero-caption" Text="{Binding SelectedTrip?.HeaderDetails}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <StackPanel Spacing="4">
+                    <TextBlock Classes="section-title" Text="{Binding SelectedTrip?.TravelSummary}" />
+                    <TextBlock Classes="muted" Text="{Binding SelectedTrip?.MemberNames}" />
+                    <TextBlock Classes="muted record-meta" Text="{Binding SelectedTrip?.Visibility}" />
+                    <TextBlock Classes="muted" Text="{Binding WorkspaceMessage}" />
+                </StackPanel>
+                <WrapPanel Grid.Column="1" MaxWidth="340" VerticalAlignment="Center" IsEnabled="{Binding !WorkspaceBusy}">
+                    <Button Classes="secondary compact" Content="Редагувати поїздку" Command="{Binding EditTripCommand}" Margin="0,0,6,4" />
+                    <Button Classes="secondary compact" Content="Видимість" Command="{Binding ChangeTripVisibilityCommand}" Margin="0,0,6,4" />
+                    <Button Classes="secondary compact" Content="Копіювати посилання" Command="{Binding CopyTripLinkCommand}" Margin="0,0,6,4" />
+                    <Button Classes="secondary compact" Content="Видалити" Command="{Binding DeleteTripCommand}" Margin="0,0,0,4" />
+                </WrapPanel>
+            </Grid>
+            <TabControl SelectedIndex="{Binding TripTab, Mode=TwoWay}">
+                <TabControl.ItemsPanel>
+                    <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                </TabControl.ItemsPanel>
+                <TabItem Classes="detail-tab" Header="Огляд" AutomationProperties.Name="Огляд">
+                    <StackPanel Spacing="12" Margin="0,10,0,0">
+                        <ItemsControl ItemsSource="{Binding OverviewFacts}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><controls:ResponsiveCardsPanel MinimumCardWidth="135" Gap="10" FillRow="True" /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:TripFact">
+                                    <Border Classes="panel">
+                                        <StackPanel Spacing="4">
+                                            <TextBlock Classes="muted" Text="{Binding Label}" />
+                                            <TextBlock Classes="stat-value" Text="{Binding Value}" />
+                                            <TextBlock Classes="muted record-meta" Text="{Binding Detail}" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <controls:ResponsiveCardsPanel MinimumCardWidth="290" Gap="12" FillRow="True">
+                            <Border Classes="panel">
+                                <StackPanel Spacing="7">
+                                    <TextBlock Classes="section-title" Text="Про подорож" />
+                                    <TextBlock Classes="muted" Text="{Binding SelectedTrip?.Description}" />
+                                    <TextBlock Classes="muted" Text="{Binding SelectedTrip?.PlanningNotes}" />
+                                    <Button Classes="secondary compact" Content="Деталі маршруту →" Command="{Binding OpenRouteCommand}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Classes="panel">
+                                <StackPanel Spacing="8">
+                                    <TextBlock Classes="section-title" Text="Найближчі події" />
+                                    <ItemsControl ItemsSource="{Binding UpcomingEvents}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="models:TripEvent">
+                                                <StackPanel Spacing="3" Margin="0,0,0,7">
+                                                    <TextBlock Classes="item-title" Text="{Binding Title}" />
+                                                    <TextBlock Classes="muted" Text="{Binding StartsAt, StringFormat='{}{0:dd.MM.yyyy HH:mm}'}" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock Classes="muted" IsVisible="{Binding !HasUpcomingEvents}" Text="Майбутніх подій поки немає." />
+                                    <Button Classes="secondary compact" Content="Перейти до маршруту" Command="{Binding ShowItineraryCommand}" />
+                                </StackPanel>
+                            </Border>
+                        </controls:ResponsiveCardsPanel>
+                    </StackPanel>
+                </TabItem>
+        <TabItem Classes="detail-tab" Header="Маршрут" AutomationProperties.Name="Маршрут">
+            <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="10" Margin="0,10,0,0">
+                <WrapPanel>
+                    <Button Classes="primary compact" Content="Додати подію" Command="{Binding AddEventCommand}" Margin="0,0,6,4" />
+                </WrapPanel>
+                <Border Grid.Row="1" Classes="panel">
+                    <StackPanel Spacing="5">
+                        <TextBlock Classes="section-title" Text="{Binding SelectedTrip?.RouteName}" />
+                        <TextBlock Classes="muted" Text="{Binding SelectedTrip?.RouteDescription}" />
+                        <TextBlock Classes="muted" Text="{Binding EventsStatus}" />
+                    </StackPanel>
+                </Border>
+                <WrapPanel Grid.Row="2">
+                    <ComboBox PlaceholderText="Усі дні" ItemsSource="{Binding EventDates}"
+                              SelectedItem="{Binding EventDateFilter, Mode=TwoWay}" Margin="0,0,6,4">
+                        <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:EditorChoice"><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <ComboBox PlaceholderText="Усі категорії" ItemsSource="{Binding EventTypes}"
+                              SelectedItem="{Binding EventTypeFilter, Mode=TwoWay}" Margin="0,0,6,4">
+                        <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:EditorChoice"><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <ComboBox PlaceholderText="Усі види транспорту" ItemsSource="{Binding EventTransportModes}"
+                              SelectedItem="{Binding EventModeFilter, Mode=TwoWay}" Margin="0,0,0,4">
+                        <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:EditorChoice"><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+                    </ComboBox>
+                </WrapPanel>
+                <ItemsControl Grid.Row="3" ItemsSource="{Binding EventDays}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:TripDay">
+                            <StackPanel Margin="0,0,0,14" Spacing="8">
+                                <Border Classes="day-heading">
+                                    <TextBlock Classes="section-title" Text="{Binding Label}" />
+                                </Border>
+                                <ItemsControl ItemsSource="{Binding Events}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="models:TripEvent">
+                                            <Expander Classes="timeline-card" HorizontalAlignment="Stretch"
+                                                      HorizontalContentAlignment="Stretch" Margin="0,0,0,7"
+                                                      AutomationProperties.Name="{Binding Title}">
+                                                <Expander.Header>
+                                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                                        <Border Classes="timeline-icon" VerticalAlignment="Top"
+                                                                Classes.transport="{Binding IsTransport}"
+                                                                Classes.accommodation="{Binding IsAccommodation}"
+                                                                Classes.transfer="{Binding IsTransfer}" Classes.meal="{Binding IsMeal}">
+                                                            <TextBlock Text="{Binding CategoryGlyph}" FontSize="16"
+                                                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                        </Border>
+                                                        <StackPanel Grid.Column="1" Spacing="5">
+                                                            <TextBlock Classes="muted record-meta" Text="{Binding TimeRange}" />
+                                                            <TextBlock Classes="item-title card-title" Text="{Binding Title}" />
+                                                            <TextBlock Classes="muted" Text="{Binding LocationLabel}" />
+                                                            <Border Classes="tag" IsVisible="{Binding HasBooking}">
+                                                                <TextBlock Classes="record-meta badge-label" Text="{Binding FirstBookingStatus}" />
+                                                            </Border>
+                                                        </StackPanel>
+                                                    </Grid>
+                                                </Expander.Header>
+                                                <StackPanel Spacing="7">
+                                                    <TextBlock Text="{Binding Description}" TextWrapping="Wrap" />
+                                                    <TextBlock Classes="muted" Text="{Binding Notes}" />
+                                                    <TextBlock Classes="muted" Text="{Binding TransportLabel}" />
+                                                    <TextBlock Classes="muted" Text="{Binding BookingsLabel}" />
+                                                    <WrapPanel>
+                                                        <Button Classes="secondary compact" Content="На карті" IsVisible="{Binding HasCoordinates}"
+                                                                Command="{Binding $parent[views:TripDetailsView].((vm:TripsViewModel)DataContext).ShowEventOnMapCommand}"
+                                                                CommandParameter="{Binding}" Margin="0,0,6,4" />
+                                                        <Button Classes="secondary compact" Content="Редагувати"
+                                                                Command="{Binding $parent[views:TripDetailsView].((vm:TripsViewModel)DataContext).EditEventAtCommand}"
+                                                                CommandParameter="{Binding}" Margin="0,0,6,4" />
+                                                        <Button Classes="secondary compact" Content="Видалити"
+                                                                Command="{Binding $parent[views:TripDetailsView].((vm:TripsViewModel)DataContext).DeleteEventAtCommand}"
+                                                                CommandParameter="{Binding}" Margin="0,0,6,4" />
+                                                        <Button Classes="secondary compact" Content="Коментарі до події"
+                                                                Command="{Binding $parent[views:TripDetailsView].((vm:TripsViewModel)DataContext).ShowEventCommentsCommand}"
+                                                                CommandParameter="{Binding}" Margin="0,0,0,4" />
+                                                    </WrapPanel>
+                                                </StackPanel>
+                                            </Expander>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Grid>
+        </TabItem>
+        <TabItem Classes="detail-tab" Header="Карта" AutomationProperties.Name="Карта">
+            <StackPanel Margin="0,10,0,0" Spacing="8">
+                <controls:RouteMap Points="{Binding Events}" SelectedLocation="{Binding SelectedEvent, Mode=TwoWay}" Height="472" />
+                <WrapPanel IsVisible="{Binding HasSelectedEvent}">
+                    <TextBlock Classes="item-title" Text="{Binding SelectedEvent?.Title}" VerticalAlignment="Center" Margin="0,0,10,4" />
+                    <Button Classes="secondary compact" Content="Редагувати подію" Command="{Binding EditEventCommand}" Margin="0,0,6,4" />
+                    <Button Classes="secondary compact" Content="Коментарі до події" Command="{Binding ShowEventCommentsCommand}"
+                            CommandParameter="{Binding SelectedEvent}" Margin="0,0,0,4" />
+                </WrapPanel>
+            </StackPanel>
+        </TabItem>
+        <TabItem Classes="detail-tab" Header="Бронювання" AutomationProperties.Name="Бронювання" IsVisible="{Binding HasBookings}">
+            <controls:WorkspaceCollectionView MinHeight="320" DataContext="{Binding Bookings}" Margin="0,10,0,0" />
+        </TabItem>
+        <TabItem Classes="detail-tab" Header="Учасники" AutomationProperties.Name="Учасники">
+            <controls:WorkspaceCollectionView MinHeight="320" DataContext="{Binding Members}" Margin="0,10,0,0" />
+        </TabItem>
+        <TabItem Classes="detail-tab" Header="Документи" AutomationProperties.Name="Документи" IsVisible="{Binding HasDocuments}">
+            <controls:WorkspaceCollectionView MinHeight="320" DataContext="{Binding Documents}" Margin="0,10,0,0" />
+        </TabItem>
+        <TabItem Classes="detail-tab" Header="Коментарі" AutomationProperties.Name="Коментарі" IsVisible="{Binding HasComments}">
+            <controls:WorkspaceCollectionView MinHeight="320" DataContext="{Binding Comments}" Margin="0,10,0,0" />
+        </TabItem>
+        <TabItem Classes="detail-tab" Header="Коментарі до події" AutomationProperties.Name="Коментарі до події" IsVisible="{Binding HasComments}">
+            <Grid Margin="0,10,0,0">
+                <TextBlock Classes="muted" Text="Виберіть подію на вкладці «Маршрут»."
+                           IsVisible="{Binding !HasEventComments}" />
+                <Border IsVisible="{Binding HasEventComments}">
+                    <controls:WorkspaceCollectionView DataContext="{Binding EventComments}" />
+                </Border>
+            </Grid>
+        </TabItem>
+            </TabControl>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

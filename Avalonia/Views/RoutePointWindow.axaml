@@ -1,0 +1,64 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:TripPlanner.Avalonia.ViewModels"
+        x:Class="TripPlanner.Avalonia.Views.RoutePointWindow"
+        x:DataType="vm:RoutePointEditorViewModel"
+        Classes="workspace"
+        Title="{Binding Title}"
+        Width="520" SizeToContent="Height" CanResize="False" MaxHeight="710"
+        WindowStartupLocation="CenterOwner">
+    <Border Margin="14" Classes="panel">
+        <ScrollViewer MaxHeight="650">
+        <StackPanel Spacing="9">
+            <TextBlock Classes="heading" Text="{Binding Title}" />
+            <StackPanel Spacing="4">
+                <TextBlock Classes="item-title" Text="Категорія" />
+                <ComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding Category, Mode=TwoWay}"
+                          HorizontalAlignment="Stretch">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:EditorChoice"><TextBlock Text="{Binding Label}" /></DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+            </StackPanel>
+            <StackPanel Spacing="4">
+                <Label Content="Назва точки" Target="{Binding #PointName}" />
+                <TextBox x:Name="PointName" Classes="form-field" Text="{Binding Name, Mode=TwoWay}" MaxLength="200" />
+            </StackPanel>
+            <StackPanel Spacing="4">
+                <Label Content="Адреса" Target="{Binding #PointAddress}" />
+                <TextBox x:Name="PointAddress" Classes="form-field" Text="{Binding Address, Mode=TwoWay}" MaxLength="400" />
+            </StackPanel>
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                <StackPanel Spacing="4">
+                    <Label Content="Широта" Target="{Binding #PointLatitude}" />
+                    <TextBox x:Name="PointLatitude" Classes="form-field" PlaceholderText="49.8417"
+                             Text="{Binding Latitude, Mode=TwoWay}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="4">
+                    <Label Content="Довгота" Target="{Binding #PointLongitude}" />
+                    <TextBox x:Name="PointLongitude" Classes="form-field" PlaceholderText="24.0316"
+                             Text="{Binding Longitude, Mode=TwoWay}" />
+                </StackPanel>
+            </Grid>
+            <TextBlock Classes="error" Text="{Binding CoordinateError}" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                <StackPanel Spacing="4">
+                    <TextBlock Classes="item-title" Text="Початок" />
+                    <TextBox Classes="form-field" Text="{Binding Start, Mode=TwoWay}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="4">
+                    <TextBlock Classes="item-title" Text="Завершення" />
+                    <TextBox Classes="form-field" Text="{Binding End, Mode=TwoWay}" />
+                </StackPanel>
+            </Grid>
+            <TextBlock Classes="error" Text="{Binding DateError}" />
+            <TextBox Classes="form-field" PlaceholderText="Опис" AcceptsReturn="True" TextWrapping="Wrap"
+                     Text="{Binding Description, Mode=TwoWay}" MaxLength="2000" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                <Button Classes="secondary" Content="Скасувати" IsCancel="True" Click="Cancel" />
+                <Button Classes="primary" Content="Зберегти" IsDefault="True" IsEnabled="{Binding CanSave}" Click="Save" />
+            </StackPanel>
+        </StackPanel>
+        </ScrollViewer>
+    </Border>
+</Window>

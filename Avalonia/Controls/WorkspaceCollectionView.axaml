@@ -1,0 +1,40 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:TripPlanner.Avalonia.ViewModels"
+             x:Class="TripPlanner.Avalonia.Controls.WorkspaceCollectionView"
+             x:DataType="vm:WorkspaceCollectionViewModel">
+    <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="8">
+        <WrapPanel>
+            <Button Classes="primary compact" Content="Додати" Command="{Binding AddCommand}"
+                    IsVisible="{Binding AllowAdd}" Margin="0,0,6,4" />
+            <Button Classes="secondary compact" Content="Редагувати" Command="{Binding EditCommand}"
+                    IsVisible="{Binding ShowEdit}" Margin="0,0,6,4" />
+            <Button Classes="secondary compact" Content="Видалити" Command="{Binding DeleteCommand}"
+                    IsVisible="{Binding ShowDelete}" Margin="0,0,6,4" />
+            <Button Classes="secondary compact" Content="Завантажити файл" Command="{Binding DownloadCommand}"
+                    IsVisible="{Binding ShowDownload}" Margin="0,0,6,4" />
+            <Button Classes="secondary compact" Content="Відкрити файл" Command="{Binding OpenFileCommand}"
+                    IsVisible="{Binding ShowOpen}" Margin="0,0,6,4" />
+            <Button Classes="secondary compact" Content="{Binding ExtraLabel}" Command="{Binding ExtraCommand}"
+                    IsVisible="{Binding ShowExtra}" Margin="0,0,6,4" />
+            <Button Classes="secondary compact" Content="Оновити" Command="{Binding RefreshCommand}" Margin="0,0,0,4" />
+        </WrapPanel>
+        <ProgressBar Grid.Row="1" IsIndeterminate="True" IsVisible="{Binding Busy}" />
+        <StackPanel Grid.Row="2" Spacing="3">
+            <TextBlock Classes="muted" Text="{Binding Description}" />
+            <TextBlock Classes="muted" Text="{Binding Message}" />
+        </StackPanel>
+        <ListBox Grid.Row="3" Classes="records" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow, Mode=TwoWay}">
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:WorkspaceRow">
+                    <Border Classes="panel">
+                        <StackPanel Spacing="5">
+                            <TextBlock Classes="item-title" Text="{Binding Title}" />
+                            <TextBlock Classes="muted" Text="{Binding Details}" />
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+    </Grid>
+</UserControl>

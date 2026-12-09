@@ -1,22 +1,115 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:TripPlanner.Avalonia.ViewModels"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+        xmlns:views="using:TripPlanner.Avalonia.Views"
         x:Class="TripPlanner.Avalonia.Views.MainWindow"
         x:DataType="vm:MainViewModel"
-        Icon="/Assets/avalonia-logo.ico"
-        Title="TripPlanner.Avalonia">
+        Classes="workspace"
+        Width="1180" Height="760" MinWidth="760" MinHeight="560"
+        Title="Trip Planner">
+    <Grid>
+      <Border Classes="panel" Width="430" MaxWidth="430"
+              HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !IsSignedIn}">
+        <StackPanel Margin="10" Spacing="14">
+            <StackPanel Orientation="Horizontal" Spacing="9">
+                <Border Classes="brand-mark">
+                    <TextBlock Text="✈" Foreground="White" FontSize="17"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <TextBlock Classes="brand" Text="Trip Planner" VerticalAlignment="Center" />
+            </StackPanel>
+            <TextBlock Classes="heading" Text="Вхід" />
+            <Button Classes="primary" Content="Увійти через Auth0" Command="{Binding SignInCommand}" />
+            <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" />
+            <Border Classes="notice" IsVisible="{Binding HasActivationCode}">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="{Binding ActivationCode, StringFormat='Код входу — {0}'}" />
+                    <Button Classes="secondary compact" Content="Відкрити Auth0 у браузері"
+                            Command="{Binding OpenActivationPageCommand}" />
+                </StackPanel>
+            </Border>
+            <Button Classes="secondary compact" Content="Скасувати вхід" Command="{Binding SignInCancelCommand}"
+                    IsVisible="{Binding SignInCommand.IsRunning}" />
+            <Border Classes="notice error" IsVisible="{Binding HasError}">
+                <TextBlock Classes="error" Text="{Binding ErrorMessage}" />
+            </Border>
+        </StackPanel>
+      </Border>
+      <Grid ColumnDefinitions="190,*" IsVisible="{Binding IsSignedIn}">
+        <Border Classes="sidebar">
+            <Grid RowDefinitions="Auto,*,Auto" RowSpacing="18">
+                <StackPanel Orientation="Horizontal" Spacing="9">
+                    <Border Classes="brand-mark">
+                        <TextBlock Text="✈" Foreground="White" FontSize="17"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <TextBlock Classes="brand" Text="Trip Planner" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Grid.Row="1" Spacing="5" AutomationProperties.Name="Розділи планувальника">
+                    <Button Classes="nav" Classes.active="{Binding IsTripsSection}" Content="▣  Мої подорожі"
+                            Command="{Binding ShowTripsSectionCommand}" />
+                    <Button Classes="nav" Classes.active="{Binding IsRoutesSection}" Content="◇  Маршрути"
+                            Command="{Binding ShowRoutesSectionCommand}" />
+                </StackPanel>
+                <Button Grid.Row="2" Classes="secondary" Content="Вийти"
+                        Command="{Binding SignOutCommand}" IsVisible="{Binding IsSignedIn}" />
+            </Grid>
+        </Border>
 
-    <Design.DataContext>
-        <!-- This only sets the DataContext for the previewer in an IDE,
-             to set the actual DataContext for runtime, set the DataContext property in code (look at App.axaml.cs) -->
-        <vm:MainViewModel />
-    </Design.DataContext>
-
-    <TextBox Text="{Binding Greeting}"
-             HorizontalAlignment="Center"
-             VerticalAlignment="Center" />
-
+        <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*">
+            <Border Classes="topbar">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <StackPanel Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Text="Планувальник подорожей" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <WrapPanel Grid.Column="1" VerticalAlignment="Center">
+                        <Button Classes="secondary" Content="Оновити" Command="{Binding RefreshCommand}"
+                                IsVisible="{Binding IsSignedIn}" Margin="0,0,8,0" />
+                        <Button Classes="profile-button" AutomationProperties.Name="Профіль">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Border Classes="profile-avatar">
+                                    <TextBlock Text="{Binding ProfileInitials}" Foreground="White" FontSize="12"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <TextBlock Text="{Binding ProfileName}" MaxWidth="160" TextTrimming="CharacterEllipsis"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+                            <Button.Flyout>
+                                <Flyout Placement="BottomEdgeAlignedRight">
+                                    <StackPanel MinWidth="205" MaxWidth="300" Spacing="8">
+                                        <TextBlock Classes="section-title" Text="{Binding ProfileName}" />
+                                        <TextBlock Classes="muted" Text="{Binding ProfileEmail}" IsVisible="{Binding HasProfileEmail}" />
+                                        <Button Classes="secondary compact" Content="Вийти" Command="{Binding SignOutCommand}" />
+                                    </StackPanel>
+                                </Flyout>
+                            </Button.Flyout>
+                        </Button>
+                    </WrapPanel>
+                </Grid>
+            </Border>
+            <StackPanel Grid.Row="1" Spacing="6">
+                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" />
+                <Border Classes="notice error" IsVisible="{Binding HasError}" Margin="20,6,20,0">
+                    <TextBlock Classes="error" Text="{Binding ErrorMessage}" />
+                </Border>
+            </StackPanel>
+            <Grid Grid.Row="2" Margin="20,12,20,20" IsEnabled="{Binding !IsBusy}">
+                <ContentControl Content="{Binding Trips}" IsVisible="{Binding IsTripsSection}">
+                    <ContentControl.ContentTemplate>
+                        <DataTemplate x:DataType="vm:TripsViewModel">
+                            <views:TripsView />
+                        </DataTemplate>
+                    </ContentControl.ContentTemplate>
+                </ContentControl>
+                <ContentControl Content="{Binding Routes}" IsVisible="{Binding IsRoutesSection}">
+                    <ContentControl.ContentTemplate>
+                        <DataTemplate x:DataType="vm:RoutesViewModel">
+                            <views:RoutesView />
+                        </DataTemplate>
+                    </ContentControl.ContentTemplate>
+                </ContentControl>
+            </Grid>
+        </Grid>
+      </Grid>
+    </Grid>
 </Window>
