@@ -1,0 +1,42 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+.map-panel {
+  overflow: hidden;
+}
+.map {
+  isolation: isolate;
+  width: 100%;
+  height: clamp(20rem, 42vw, 33rem);
+  background: #e4f0eb;
+}
+.map-header,
+.map-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem;
+}
+.map-header p {
+  margin: 0.15rem 0 0;
+  font-size: 0.8rem;
+}
+.map-footer span {
+  font-size: 0.78rem;
+}
+.map-panel:fullscreen {
+  display: flex;
+  flex-direction: column;
+  border-radius: 0;
+  background: white;
+}
+.map-panel:fullscreen .map {
+  flex: 1;
+  min-height: 0;
+}
+.expanded:not(:fullscreen) .map {
+  height: min(42rem, 85dvh);
+}

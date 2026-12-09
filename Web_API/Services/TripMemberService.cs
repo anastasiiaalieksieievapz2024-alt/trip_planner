@@ -71,7 +71,7 @@ public sealed class TripMemberService(KpzDbContext db, PlannerAccess access) : I
         {
             TripId = tripId,
             UserId = memberUser.UserId,
-            Role = TripMemberRoles.Participant
+            Role = request.Role == TripMemberRoles.Observer ? TripMemberRoles.Observer : TripMemberRoles.Participant
         };
         db.TripMembers.Add(membership);
         try

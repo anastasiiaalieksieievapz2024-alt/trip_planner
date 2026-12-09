@@ -1,0 +1,91 @@
+<section class="surface workspace-panel">
+  <h3>Коментарі</h3>
+  @if (comments.isLoading()) {
+    <p role="status">Завантаження коментарів…</p>
+  } @else if (comments.error()) {
+    <p class="notice notice--error" role="alert">Коментарі недоступні.</p>
+    <button class="button--secondary" type="button" (click)="comments.reload()">
+      Спробувати ще раз
+    </button>
+  } @else if (comments.hasValue()) {
+    <ul class="workspace-list">
+      @for (comment of comments.value(); track comment.commentId) {
+        <li>
+          <strong>{{ comment.author }}</strong>
+          <time [attr.datetime]="comment.createdAt">{{
+            comment.createdAt | date: 'dd.MM.yyyy, HH:mm'
+          }}</time>
+          @if (comment.updatedAt) {
+            <span>Відредаговано</span>
+          }
+          <p class="preserve-lines">{{ comment.content }}</p>
+          @if (owns(comment)) {
+            <div class="actions">
+              @if (claims().has('update:comments')) {
+                <button
+                  class="button--secondary"
+                  type="button"
+                  [disabled]="pending()"
+                  (click)="edit(comment)"
+                >
+                  Редагувати
+                </button>
+              }
+              @if (claims().has('delete:comments')) {
+                <button
+                  class="button--secondary"
+                  type="button"
+                  [disabled]="pending()"
+                  (click)="errors.set([]); removing.set(comment)"
+                >
+                  Видалити
+                </button>
+              }
+            </div>
+          }
+        </li>
+      } @empty {
+        <li>Коментарів поки немає.</li>
+      }
+    </ul>
+    @if (claims().has('create:comments')) {
+      <button type="button" [disabled]="pending()" (click)="edit(null)">Додати коментар</button>
+    }
+  }
+  @if (removing(); as comment) {
+    <app-confirm-dialog
+      title="Видалення коментаря"
+      message="Видалити цей коментар?"
+      confirmLabel="Видалити"
+      [danger]="true"
+      [busy]="pending()"
+      [errors]="errors()"
+      (confirmed)="remove(comment)"
+      (dismissed)="removing.set(null)"
+    />
+  }
+  @if (composing()) {
+    <app-action-dialog
+      [title]="editing() ? 'Редагування коментаря' : 'Додавання коментаря'"
+      [busy]="pending()"
+      [errors]="errors()"
+      (dismissed)="clear()"
+    >
+      <form class="workspace-form" (submit)="save($event)">
+        <label>
+          Текст коментаря
+          <textarea #content required maxlength="2000" autofocus [value]="draft()"
+            (input)="draft.set(content.value)"></textarea>
+        </label>
+        <div class="actions">
+          <button type="submit" [disabled]="pending() || !draft().trim()">
+            {{ editing() ? 'Зберегти' : 'Додати коментар' }}
+          </button>
+          <button class="button--secondary" type="button" [disabled]="pending()" (click)="clear()">
+            Скасувати
+          </button>
+        </div>
+      </form>
+    </app-action-dialog>
+  }
+</section>

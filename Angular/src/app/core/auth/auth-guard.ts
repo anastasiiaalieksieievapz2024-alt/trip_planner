@@ -3,7 +3,7 @@ import { CanActivateFn, Router } from '@angular/router';
 import { map } from 'rxjs';
 import { AuthSession } from './auth-session';
 
-type TripPermission = 'read:trips' | 'create:trips' | 'read:routes';
+type TripPermission = 'read:trips' | 'create:trips' | 'read:routes' | 'create:routes';
 
 export function requireTripPermissions(...required: TripPermission[]) {
   return ((_route, state) => {
@@ -24,7 +24,7 @@ export function requireTripPermissions(...required: TripPermission[]) {
 
 export const authGuard = requireTripPermissions('read:trips');
 
-function permissionsFrom(token: string): Set<string> {
+export function permissionsFrom(token: string): Set<string> {
   const payload = token.split('.')[1];
   if (!payload) {
     return new Set();

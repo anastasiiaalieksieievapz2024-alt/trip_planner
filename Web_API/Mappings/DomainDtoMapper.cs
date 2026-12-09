@@ -10,7 +10,7 @@ public static class DomainDtoMapper
         trip.TripId, trip.TripName, trip.Destination, trip.StartDate, trip.EndDate,
         trip.Description, trip.TripCategoryId, trip.Category.Name,
         trip.Route?.RouteId, trip.SourceRouteId, trip.IsPublic,
-        canManage, canManage ? trip.PlanningNotes : null);
+        canManage, canManage ? trip.PlanningNotes : null, trip.CoverUrl, trip.TravelType, trip.Status);
 
     public static void Apply(TripWriteDto source, Trip target)
     {
@@ -22,12 +22,15 @@ public static class DomainDtoMapper
         target.Description = source.Description;
         target.PlanningNotes = source.PlanningNotes;
         target.IsPublic = source.IsPublic ?? target.IsPublic;
+        if (source.CoverUrl is not null) target.CoverUrl = string.IsNullOrWhiteSpace(source.CoverUrl) ? null : source.CoverUrl.Trim();
+        target.TravelType = source.TravelType ?? target.TravelType;
+        target.Status = source.Status ?? target.Status;
     }
 
     public static ItineraryItemReadDto ToReadDto(
         ItineraryItem item, string type, IReadOnlyList<BookingConfirmation> bookings) => new(
         item.ItemId, type, item.Title, item.Description, item.StartDateTime,
-        item.EndDateTime, item.Address, item.Latitude, item.Longitude, bookings);
+        item.EndDateTime, item.Address, item.Latitude, item.Longitude, bookings, item.Notes, item.TransportMode, item.ItineraryItemTypeId);
 
     public static ItineraryItem ToEntity(CreateItineraryItemDto source, int tripId) => new()
     {
@@ -39,7 +42,9 @@ public static class DomainDtoMapper
         EndDateTime = source.EndDateTime,
         Address = source.Address,
         Latitude = source.Latitude,
-        Longitude = source.Longitude
+        Longitude = source.Longitude,
+        Notes = source.Notes,
+        TransportMode = source.TransportMode
     };
 
     public static void Apply(UpdateItineraryItemDto source, ItineraryItem target)
@@ -52,6 +57,8 @@ public static class DomainDtoMapper
         target.Address = source.Address;
         target.Latitude = source.Latitude;
         target.Longitude = source.Longitude;
+        target.Notes = source.Notes ?? target.Notes;
+        target.TransportMode = source.TransportMode ?? target.TransportMode;
     }
 
     public static TripMemberReadDto ToReadDto(TripMember member) => new(

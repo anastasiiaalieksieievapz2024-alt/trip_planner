@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Web_API.Authorization;
 using Web_API.Contracts;
 using Web_API.Services;
@@ -35,11 +36,11 @@ public sealed class TripMembersController(ITripMemberService memberService) : Co
         return members is null ? NotFound() : Ok(members);
     }
 
-    /// <summary>Додає зареєстрованого користувача до поїздки як читача. Виконати може лише власник.</summary>
+    /// <summary>Додає зареєстрованого користувача до поїздки як Participant або Observer. Виконати може лише власник.</summary>
     /// <param name="tripId">Ідентифікатор поїздки.</param>
-    /// <param name="request">Email зареєстрованого користувача.</param>
+    /// <param name="request">Email або ID зареєстрованого користувача та роль. Типова роль — Participant.</param>
     /// <param name="cancellationToken">Токен скасування запиту.</param>
-    /// <response code="201">Користувача додано як учасника TripReader.</response>
+    /// <response code="201">Користувача додано з обраною роллю в цій подорожі.</response>
     /// <response code="400">Email має некоректний формат.</response>
     /// <response code="401">Токен відсутній або недійсний.</response>
     /// <response code="403">Немає дозволу create:members.</response>
@@ -100,6 +101,22 @@ public sealed class TripMembersController(ITripMemberService memberService) : Co
     {
         var deleted = await memberService.DeleteMemberAsync(User, tripId, userId, cancellationToken);
         return deleted ? NoContent() : NotFound();
+    }
+    /// <summary>Змінює роль учасника подорожі.</summary>
+    [HttpPut("{userId:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [Authorize(Policy = AuthorizationPolicies.ReadTrips)]
+    public async Task<IActionResult> UpdateRole(int tripId, int userId, UpdateTripMemberRoleDto request,
+        [FromServices] Kpz.Lab2.Data.KpzDbContext db, [FromServices] PlannerAccess access, CancellationToken ct)
+    {
+        var trip = await access.FindTripAsync(User, tripId, TripOperation.Manage, ct);
+        if (trip is null) return NotFound();
+        if (trip.OwnerId == userId) return Forbid();
+        var changed = await db.TripMembers.Where(x => x.TripId == tripId && x.UserId == userId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.Role, request.Role), ct);
+        return changed == 0 ? NotFound() : NoContent();
     }
 }
 

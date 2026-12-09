@@ -113,6 +113,7 @@ internal sealed class TripConfiguration : IEntityTypeConfiguration<Trip>
 {
     public void Configure(EntityTypeBuilder<Trip> entity)
     {
+        entity.HasIndex(x => new { x.OwnerId, x.DemoNumber }).IsUnique().HasFilter("[DemoNumber] IS NOT NULL");
         entity.ToTable("Trips", table => table.HasCheckConstraint("CK_Trips_DateRange", "[EndDate] >= [StartDate]"));
         entity.HasKey(x => x.TripId);
         entity.Property(x => x.TripId).UseIdentityColumn();
@@ -142,7 +143,7 @@ internal sealed class TripMemberConfiguration : IEntityTypeConfiguration<TripMem
     public void Configure(EntityTypeBuilder<TripMember> entity)
     {
         entity.ToTable("TripMembers", table => table.HasCheckConstraint(
-            "CK_TripMembers_Role", "[Role] IN ('Owner', 'Participant')"));
+            "CK_TripMembers_Role", "[Role] IN ('Owner', 'Participant', 'Observer')"));
         entity.HasIndex(x => x.TripId).IsUnique().HasFilter("[Role] = N'Owner'")
             .HasDatabaseName("UX_TripMembers_TripId_Owner");
         entity.HasKey(x => new { x.TripId, x.UserId });

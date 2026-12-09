@@ -1,0 +1,186 @@
+:root {
+  --color-primary: #087458;
+  --color-secondary: #169b91;
+  --color-background: #f5f9f7;
+  --color-surface: #ffffff;
+  --color-text: #172b28;
+  --color-dark-olive: #076c53;
+  --color-stone: #d7e6df;
+  --color-sepia: #416259;
+  --color-rust: #075e52;
+  --color-antique-gold: #68c4ad;
+  --color-parchment: #d0e9df;
+  --color-text-muted: #4d655e;
+  --color-danger: #9c283c;
+}
+button:hover:not(:disabled),
+.button:hover {
+  background: #095641;
+}
+.button--secondary {
+  border-color: #c2d9d0;
+}
+.button--secondary:hover:not(:disabled),
+.button.button--secondary:hover {
+  background: #e5f3ed;
+}
+.button--danger {
+  background: var(--color-danger);
+}
+.button--danger:hover:not(:disabled) {
+  background: #7e182c;
+}
+input:not([type='checkbox']),
+select,
+textarea {
+  border-color: #a3bfb5;
+}
+[aria-invalid='true'] {
+  border-color: var(--color-danger) !important;
+}
+.surface {
+  box-shadow: 0 3px 16px #284d3d08;
+}
+.notice {
+  background: #e7f5ed;
+}
+.notice--error {
+  background: #faedf0;
+  border-color: var(--color-danger);
+  color: #792436;
+}
+.muted {
+  color: var(--color-text-muted);
+}
+.eyebrow {
+  color: #087458;
+  font-weight: 700;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.travel-badge {
+  display: inline-flex;
+  justify-self: start;
+  border-radius: 100px;
+  padding: 0.2rem 0.6rem;
+  font-size: 0.76rem;
+  font-weight: 700;
+  background: #e2f4eb;
+  color: #075743;
+  &[data-status='active'] {
+    background: #d9f4f4;
+    color: #056064;
+  }
+  &[data-status='completed'] {
+    background: #e6effe;
+    color: #234984;
+  }
+  &[data-status='draft'],
+  &[data-status='pending'] {
+    background: #fff1d5;
+    color: #773f06;
+  }
+  &[data-status='cancelled'] {
+    background: #fbe4e8;
+    color: #90283f;
+  }
+}
+.avatars {
+  display: inline-flex;
+  padding-inline-start: 0.2rem;
+}
+.avatars span {
+  display: grid;
+  place-items: center;
+  margin-inline-start: -0.2rem;
+  border: 2px solid white;
+  border-radius: 50%;
+  min-width: 1.85rem;
+  height: 1.85rem;
+  padding-inline: 0.12rem;
+  font-size: 0.67rem;
+  font-weight: 700;
+  color: #065840;
+  background: #ccefe2;
+}
+.avatars span:nth-child(3n + 2) {
+  background: #dce9fc;
+  color: #274c87;
+}
+.avatars span:nth-child(3n) {
+  background: #f2e3fb;
+  color: #68317e;
+}
+.section-heading {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 0.7rem;
+  flex-wrap: wrap;
+}
+.section-heading h2,
+.section-heading p {
+  margin: 0;
+}
+.form-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+}
+.form-pair label {
+  display: grid;
+  gap: 0.25rem;
+  font-weight: 600;
+}
+html:has(dialog.action-dialog:modal) {
+  overflow: hidden;
+}
+.check-control,
+.workspace-form .check-control {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+@each $name, $foreground,
+  $background
+    in (
+      'blue' #2e5eab #e5eeff,
+      'violet' #603998 #f0e7ff,
+      'amber' #8e4800 #fff0d8,
+      'green' #076f54 #daf4e9,
+      'rose' #9b325c #fce7ee
+    )
+{
+  [data-color='#{$name}'] {
+    --event-bg: #{$background};
+    --event-fg: #{$foreground};
+  }
+  .trip-map-marker.pin-#{$name} {
+    background: $foreground;
+  }
+}
+.trip-map-marker {
+  grid-auto-flow: column;
+  gap: 0.12rem;
+  justify-content: center;
+  border-color: white;
+}
+.trip-map-marker b {
+  font-size: 0.76rem;
+}
+.map-popup {
+  display: grid;
+  gap: 0.3rem;
+}
+.map-popup img {
+  width: 100%;
+  height: 5rem;
+  object-fit: cover;
+  border-radius: 0.35rem;
+}
+@media (max-width: 35rem) {
+  .form-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

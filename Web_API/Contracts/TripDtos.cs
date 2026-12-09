@@ -15,8 +15,16 @@ public abstract class TripWriteDto : IValidatableObject
     [StringLength(2000)] public string? Description { get; init; }
     [StringLength(1000)] public string? PlanningNotes { get; init; }
 
-    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    [StringLength(1600)] public string? CoverUrl { get; init; }
+    [RegularExpression("^(solo|group)$")] public string? TravelType { get; init; }
+    [RegularExpression("^(planned|active|completed|draft|cancelled)$")] public string? Status { get; init; }
+
+    public virtual IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
+        if (!string.IsNullOrWhiteSpace(CoverUrl) &&
+            !(CoverUrl.StartsWith("/images/", StringComparison.Ordinal) && !CoverUrl.Contains("..") && !CoverUrl.Contains('\\')) &&
+            !(Uri.TryCreate(CoverUrl, UriKind.Absolute, out var cover) && cover.Scheme == Uri.UriSchemeHttps))
+            yield return new ValidationResult("Вкажіть HTTPS-посилання на обкладинку.", [nameof(CoverUrl)]);
         if (StartDate == default)
             yield return new ValidationResult("Вкажіть дату початку поїздки.", [nameof(StartDate)]);
         if (EndDate == default)
@@ -29,7 +37,15 @@ public abstract class TripWriteDto : IValidatableObject
 /// <summary>Дані для створення поїздки.</summary>
 public sealed class CreateTripDto : TripWriteDto
 {
-    [Range(1, int.MaxValue)] public int RouteId { get; init; }
+    [Range(0, int.MaxValue)] public int RouteId { get; init; }
+    public bool StartEmpty { get; init; }
+
+    public override IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        foreach (var error in base.Validate(validationContext)) yield return error;
+        if (RouteId == 0 && !StartEmpty)
+            yield return new ValidationResult("Виберіть шаблон маршруту.", [nameof(RouteId)]);
+    }
 }
 
 /// <summary>Дані для повного оновлення поїздки.</summary>
@@ -39,6 +55,7 @@ public sealed class UpdateTripDto : TripWriteDto { }
 public sealed record TripReadDto(int TripId, string TripName, string Destination, DateOnly StartDate,
     DateOnly EndDate, string? Description, int TripCategoryId, string Category,
     int? RouteId = null, int? SourceRouteId = null, bool IsPublic = false,
-    bool CanManage = false, string? PlanningNotes = null);
+    bool CanManage = false, string? PlanningNotes = null, string? CoverUrl = null,
+    string? TravelType = null, string? Status = null, IReadOnlyList<string>? MemberNames = null, bool CanCollaborate = false);
 
 public sealed record TripCategoryReadDto(int TripCategoryId, string Name);

@@ -1,0 +1,42 @@
+<section
+  #panel
+  class="map-panel surface"
+  [class.expanded]="expanded()"
+  (keydown.escape)="expanded() && toggleFullscreen()"
+>
+  <div class="map-header">
+    <div>
+      <strong>Карта маршруту</strong>
+      @if (segments().length) {
+        <p class="muted">≈ {{ distance() | number: '1.0-1' }} км · {{ minutes() }} хв у дорозі</p>
+      }
+    </div>
+    <button
+      #expandButton
+      type="button"
+      class="button--secondary"
+      [attr.aria-expanded]="expanded()"
+      (click)="toggleFullscreen()"
+    >
+      {{ expanded() ? 'Згорнути карту' : '⤢ Розгорнути карту' }}
+    </button>
+  </div>
+  <div #container class="map" role="region" aria-label="Інтерактивна карта маршруту"></div>
+  @if (canRoute() && !mapError()) {
+    <div class="map-footer">
+      <button class="button--secondary" type="button" [disabled]="busy()" (click)="calculate()">
+        {{ busy() ? 'Розрахунок маршруту…' : 'Розрахувати шлях дорогами' }}
+      </button>
+      <span class="muted" role="status">{{
+        routeMessage() || 'Авто та пішки через OSRM. Пунктиром позначено оцінки.'
+      }}</span>
+    </div>
+  }
+  @if (mapError()) {
+    <p class="notice notice--error" role="alert">
+      Карту не вдалося відкрити. Перегляньте список подій.
+    </p>
+  } @else if (tilesUnavailable()) {
+    <p class="notice notice--error" role="alert">Базова карта тимчасово недоступна.</p>
+  }
+</section>

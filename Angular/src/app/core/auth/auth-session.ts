@@ -8,6 +8,8 @@ export class AuthSession {
   private readonly injector = inject(Injector);
   private readonly auth = auth0Configured ? this.injector.get(AuthService) : null;
 
+  readonly user$ = this.auth?.user$ ?? of(null);
+
   readonly configured = auth0Configured;
   readonly isAuthenticated$ = this.auth?.isAuthenticated$ ?? of(false);
 

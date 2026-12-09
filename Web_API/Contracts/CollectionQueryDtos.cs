@@ -31,6 +31,9 @@ public abstract class PaginationQuery : IValidatableObject
 public sealed class TripCollectionQuery : PaginationQuery
 {
     public string? Destination { get; init; }
+    public string? Search { get; init; }
+    public string? Status { get; init; }
+    public string? TravelType { get; init; }
     public string? Category { get; init; }
     public override string SortBy { get; init; } = "startDate";
     protected override IReadOnlySet<string> AllowedSortFields { get; } =

@@ -27,8 +27,10 @@ builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi(options =>
 {
     options.AddDocumentTransformer<BearerSecuritySchemeTransformer>();
+    options.AddDocumentTransformer<PostmanOpenApiScenarios>();
     options.AddOperationTransformer<BearerOperationSecurityTransformer>();
     options.AddOperationTransformer<PlannerOpenApiExamples>();
+    options.AddOperationTransformer<PostmanOpenApiScenarios>();
 });
 
 var auth0Domain = builder.Configuration["Auth0:Domain"]
@@ -47,6 +49,7 @@ builder.Services.AddScoped<ITripCommentService, TripCommentService>();
 builder.Services.AddScoped<CommentService>();
 builder.Services.AddScoped<RouteService>();
 builder.Services.AddScoped<PlannerAccess>();
+builder.Services.AddScoped<DemoTripImporter>();
 
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)

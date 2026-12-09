@@ -27,6 +27,12 @@ public sealed class TripService(KpzDbContext db, PlannerAccess access) : ITripSe
 
         if (!string.IsNullOrWhiteSpace(query.Destination))
             trips = trips.Where(trip => trip.Destination.Contains(query.Destination));
+        if (!string.IsNullOrWhiteSpace(query.Search))
+            trips = trips.Where(trip => trip.TripName.Contains(query.Search) || trip.Destination.Contains(query.Search));
+        if (!string.IsNullOrWhiteSpace(query.Status))
+            trips = trips.Where(trip => (trip.Status ?? "planned") == query.Status);
+        if (!string.IsNullOrWhiteSpace(query.TravelType))
+            trips = trips.Where(trip => (trip.TravelType ?? (trip.Members.Count > 1 ? "group" : "solo")) == query.TravelType);
         if (!string.IsNullOrWhiteSpace(query.Category))
             trips = trips.Where(trip => trip.Category.Name.Contains(query.Category));
 
@@ -53,7 +59,10 @@ public sealed class TripService(KpzDbContext db, PlannerAccess access) : ITripSe
                 trip.Description,
                 trip.TripCategoryId,
                 trip.Category.Name,
-                trip.Route == null ? null : trip.Route.RouteId, trip.SourceRouteId, trip.IsPublic))
+                trip.Route == null ? null : trip.Route.RouteId, trip.SourceRouteId, trip.IsPublic,
+                trip.OwnerId == userId, null, trip.CoverUrl, trip.TravelType, trip.Status,
+                trip.Members.Where(member => trip.Members.Any(current => current.UserId == userId))
+                    .OrderBy(member => member.UserId).Select(member => member.User.FullName).ToList()))
             .ToListAsync(cancellationToken);
         var totalPages = (int)Math.Ceiling(totalCount / (double)query.PageSize);
         return new PagedResult<TripReadDto>(items, query.Page, query.PageSize, totalCount, totalPages);
@@ -69,6 +78,7 @@ public sealed class TripService(KpzDbContext db, PlannerAccess access) : ITripSe
             return null;
 
         var canManage = await access.AllowsAsync(user, visibleTrip, TripOperation.Manage);
+        var canCollaborate = canManage || await access.AllowsAsync(user, visibleTrip, TripOperation.Collaborate);
         return await db.Trips.AsNoTracking().Where(trip => trip.TripId == tripId)
             .Select(trip => new TripReadDto(
                 trip.TripId,
@@ -80,7 +90,9 @@ public sealed class TripService(KpzDbContext db, PlannerAccess access) : ITripSe
                 trip.TripCategoryId,
                 trip.Category.Name,
                 trip.Route == null ? null : trip.Route.RouteId, trip.SourceRouteId, trip.IsPublic,
-                canManage, canManage ? trip.PlanningNotes : null))
+                canManage, canManage ? trip.PlanningNotes : null, trip.CoverUrl, trip.TravelType, trip.Status,
+                trip.Members.Where(member => canCollaborate).OrderBy(member => member.UserId)
+                    .Select(member => member.User.FullName).ToList(), canCollaborate))
             .SingleOrDefaultAsync(cancellationToken);
     }
 
@@ -102,22 +114,22 @@ public sealed class TripService(KpzDbContext db, PlannerAccess access) : ITripSe
             return new TripCreationResult(TripCreationStatus.CategoryNotFound, null);
         }
 
-        var route = await db.Routes.AsNoTracking().Include(candidate => candidate.Points)
+        var route = request.RouteId == 0 ? null : await db.Routes.AsNoTracking().Include(candidate => candidate.Points)
             .SingleOrDefaultAsync(candidate => candidate.RouteId == request.RouteId &&
                 candidate.TripId == null && (candidate.IsShared || candidate.OwnerId == userId.Value), cancellationToken);
-        if (route is null)
+        if (route is null && request.RouteId != 0)
             return new TripCreationResult(TripCreationStatus.RouteNotFound, null);
-        if (route.Points.Any(point => DateOnly.FromDateTime(point.StartDateTime) < request.StartDate ||
-            DateOnly.FromDateTime(point.EndDateTime) > request.EndDate))
+        if (route?.Points.Any(point => DateOnly.FromDateTime(point.StartDateTime) < request.StartDate ||
+            DateOnly.FromDateTime(point.EndDateTime) > request.EndDate) == true)
             return new TripCreationResult(TripCreationStatus.RouteOutsideTripDates, null);
 
-        var trip = new Trip { OwnerId = userId.Value, SourceRouteId = route.RouteId,
+        var trip = new Trip { OwnerId = userId.Value, SourceRouteId = route?.RouteId,
             TripName = string.Empty, Destination = string.Empty };
         DomainDtoMapper.Apply(request, trip);
 
         db.Trips.Add(trip);
         trip.Members.Add(new TripMember { UserId = userId.Value, Role = TripMemberRoles.Owner });
-        foreach (var point in route.Points.OrderBy(point => point.Sequence))
+        foreach (var point in (route?.Points ?? []).OrderBy(point => point.Sequence))
             trip.ItineraryItems.Add(new ItineraryItem
             {
                 ItineraryItemTypeId = point.ItineraryItemTypeId,
@@ -134,8 +146,8 @@ public sealed class TripService(KpzDbContext db, PlannerAccess access) : ITripSe
         trip.Route = new Kpz.Lab2.Models.Route
         {
             OwnerId = userId.Value,
-            Name = route.Name,
-            Description = route.Description
+            Name = route?.Name ?? trip.TripName,
+            Description = route?.Description
         };
         await db.SaveChangesAsync(cancellationToken);
 

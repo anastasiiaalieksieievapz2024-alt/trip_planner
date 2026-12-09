@@ -15,8 +15,14 @@ public abstract class ItineraryItemWriteDto : IValidatableObject
     [Range(typeof(decimal), "-90", "90")] public decimal? Latitude { get; init; }
     [Range(typeof(decimal), "-180", "180")] public decimal? Longitude { get; init; }
 
+    [StringLength(1000)] public string? Notes { get; init; }
+    [RegularExpression("^$|^(walk|car|flight|rail|bus|sea|metro)$")] public string? TransportMode { get; init; }
+    public BookingWriteDto? Booking { get; init; }
+
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
+        if (Latitude.HasValue != Longitude.HasValue)
+            yield return new ValidationResult("Вкажіть широту й довготу разом.", [nameof(Latitude), nameof(Longitude)]);
         if (StartDateTime == default)
             yield return new ValidationResult("Вкажіть дату й час початку.", [nameof(StartDateTime)]);
         if (EndDateTime == default)
@@ -35,4 +41,4 @@ public sealed class UpdateItineraryItemDto : ItineraryItemWriteDto { }
 /// <summary>Пункт маршруту для читання разом із підтвердженнями бронювань.</summary>
 public sealed record ItineraryItemReadDto(int ItemId, string Type, string Title, string? Description,
     DateTime StartDateTime, DateTime EndDateTime, string? Address, decimal? Latitude,
-    decimal? Longitude, IReadOnlyList<BookingConfirmation> Bookings);
+    decimal? Longitude, IReadOnlyList<BookingConfirmation> Bookings, string? Notes = null, string? TransportMode = null, int? ItineraryItemTypeId = null);

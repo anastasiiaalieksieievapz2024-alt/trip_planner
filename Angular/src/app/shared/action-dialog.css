@@ -1,0 +1,53 @@
+.action-dialog {
+  box-sizing: border-box;
+  width: min(35rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-stone);
+  border-radius: 1rem;
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: 0 1.5rem 4rem rgb(13 37 31 / 28%);
+}
+
+.action-dialog.wide {
+  width: min(47rem, calc(100% - 2rem));
+}
+
+.action-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.action-dialog::backdrop {
+  background: rgb(13 37 31 / 55%);
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.9rem 1.25rem;
+  border-bottom: 1px solid var(--color-stone);
+}
+
+h2 {
+  margin: 0;
+  font-size: 1.4rem;
+}
+
+.close {
+  flex: 0 0 auto;
+  min-width: 2.75rem;
+  padding: 0;
+  font-size: 1.4rem;
+}
+
+.content {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 1rem 1.25rem 1.25rem;
+}

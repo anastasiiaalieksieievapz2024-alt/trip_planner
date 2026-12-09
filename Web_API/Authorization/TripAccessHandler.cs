@@ -29,7 +29,8 @@ public sealed class TripAccessHandler(KpzDbContext db)
 
         if (role is not null &&
             ((role.Role == TripMemberRoles.Owner && role.UserId == trip.OwnerId) ||
-             (role.Role == TripMemberRoles.Participant && requirement.Operation != TripOperation.Manage)))
+             (role.Role == TripMemberRoles.Participant && requirement.Operation != TripOperation.Manage) ||
+             (role.Role == TripMemberRoles.Observer && requirement.Operation == TripOperation.Read)))
             context.Succeed(requirement);
     }
 }

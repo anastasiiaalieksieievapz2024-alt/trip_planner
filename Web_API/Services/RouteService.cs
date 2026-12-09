@@ -44,6 +44,30 @@ public sealed class RouteService(KpzDbContext db, PlannerAccess access)
         return Map(route, user);
     }
 
+    public async Task<RouteReadDto?> CopyAsync(ClaimsPrincipal user, int id, CancellationToken ct)
+    {
+        var source = await FindAsync(user, id, TripOperation.Read, ct);
+        if (source is null)
+            return null;
+
+        var ownerId = await access.UserIdAsync(user, ct) ?? throw new PlannerAccessDeniedException();
+        var copy = new Route { OwnerId = ownerId, Name = source.Name, Description = source.Description };
+        foreach (var point in Map(source, user).Points)
+        {
+            copy.Points.Add(new RoutePoint
+            {
+                Sequence = point.Sequence, ItineraryItemTypeId = point.ItineraryItemTypeId,
+                Title = point.Title, Description = point.Description, StartDateTime = point.StartDateTime,
+                EndDateTime = point.EndDateTime, Address = point.Address,
+                Latitude = point.Latitude, Longitude = point.Longitude
+            });
+        }
+
+        db.Routes.Add(copy);
+        await db.SaveChangesAsync(ct);
+        return Map(copy, user);
+    }
+
     public async Task<RouteReadDto?> UpdateAsync(ClaimsPrincipal user, int id, RouteWriteDto request, CancellationToken ct)
     {
         var route = await FindAsync(user, id, TripOperation.Collaborate, ct);

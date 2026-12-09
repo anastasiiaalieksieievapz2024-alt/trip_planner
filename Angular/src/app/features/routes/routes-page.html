@@ -1,0 +1,315 @@
+<app-page-heading [title]="routeId() === undefined ? 'Маршрути' : 'Деталі маршруту'" />
+@if (routeId() === undefined) {
+  <figure class="route-landscape">
+    <img src="images/carpathian-road.jpg" alt="" width="2172" height="724" />
+  </figure>
+}
+
+@if (!editor() && !pointEditor() && !confirmRoute() && !confirmPoint() && !copying() && !changingVisibility()) {
+  @for (error of errors(); track $index) {
+    <p class="notice notice--error" role="alert">{{ error }}</p>
+  }
+}
+@if (notice()) {
+  <p class="notice" role="status">{{ notice() }}</p>
+}
+
+@if (editor()) {
+  <app-action-dialog
+    [title]="editor() === 'create' ? 'Новий шаблон маршруту' : 'Редагування маршруту'"
+    [busy]="pending()"
+    [errors]="errors()"
+    (dismissed)="editor.set(null)"
+  >
+    <form class="workspace-form" [formGroup]="form" (ngSubmit)="saveRoute()">
+      <label>Назва <input formControlName="name" required maxlength="150" autofocus /></label>
+      <label>Опис <textarea formControlName="description" maxlength="2000"></textarea></label>
+      @if (form.controls.name.touched && !form.controls.name.value.trim()) {
+        <p role="alert">Введіть назву маршруту.</p>
+      }
+      <div class="actions">
+        <button type="submit" [disabled]="pending()">Зберегти маршрут</button>
+        <button
+          class="button--secondary"
+          type="button"
+          [disabled]="pending()"
+          (click)="editor.set(null)"
+        >
+          Скасувати
+        </button>
+      </div>
+    </form>
+  </app-action-dialog>
+}
+
+@if (routeId() === undefined) {
+  @if (permissions().has('create:routes')) {
+    <button type="button" [disabled]="pending()" (click)="openEditor()">
+      Створити шаблон маршруту
+    </button>
+  }
+  <section class="surface workspace-panel">
+    <h2>Доступні маршрути</h2>
+    @if (list.isLoading()) {
+      <p role="status">Завантаження маршрутів…</p>
+    } @else if (list.error()) {
+      <p class="notice notice--error" role="alert">Не вдалося завантажити маршрути.</p>
+      <button class="button--secondary" type="button" (click)="list.reload()">
+        Спробувати ще раз
+      </button>
+    } @else if (list.hasValue()) {
+      <ul class="workspace-list">
+        @for (item of list.value(); track item.routeId) {
+          <li>
+            <a [routerLink]="['/routes', item.routeId]">{{ item.name }}</a>
+            <span
+              >{{ item.tripId === null ? 'Шаблон' : 'Маршрут поїздки' }} ·
+              {{ item.isShared ? 'Відкритий' : 'Приватний' }}</span
+            >
+            @if (item.description) {
+              <p>{{ item.description }}</p>
+            }
+          </li>
+        } @empty {
+          <li>Доступних маршрутів поки немає.</li>
+        }
+      </ul>
+    }
+  </section>
+} @else if (id() === null) {
+  <p class="notice notice--error" role="alert">Некоректний ідентифікатор маршруту.</p>
+} @else if (route.isLoading()) {
+  <p role="status">Завантаження маршруту…</p>
+} @else if (route.error()) {
+  <p class="notice notice--error" role="alert">Маршрут недоступний.</p>
+  <button class="button--secondary" type="button" (click)="route.reload()">
+    Спробувати ще раз
+  </button>
+} @else if (route.hasValue()) {
+  @let selected = route.value();
+  @if (copiedRoute()) {
+    <p class="notice" role="status">
+      Створено твій приватний шаблон. Тепер можна змінювати його точки.
+    </p>
+  }
+  <section class="surface workspace-panel">
+    <h2>{{ selected.name }}</h2>
+    <p>
+      {{ selected.tripId === null ? 'Шаблон маршруту' : 'Маршрут поїздки' }} ·
+      {{ selected.isShared ? 'Відкритий' : 'Приватний' }}
+    </p>
+    @if (selected.description) {
+      <p class="preserve-lines">{{ selected.description }}</p>
+    }
+    <div class="actions">
+      @if (selected.tripId; as tripId) {
+        <a [routerLink]="['/trips', tripId]">До поїздки</a>
+      }
+      @if (canCopy()) {
+        <button type="button" [disabled]="pending()" (click)="errors.set([]); copying.set(true)">
+          {{ owns() ? 'Створити копію маршруту' : 'Редагувати у своїй копії' }}
+        </button>
+      }
+      @if (canEdit()) {
+        <button
+          class="button--secondary"
+          type="button"
+          [disabled]="pending()"
+          (click)="openEditor(selected)"
+        >
+          {{ owns() ? 'Редагувати маршрут' : 'Редагувати спільний маршрут' }}
+        </button>
+      }
+      @if (owns()) {
+        <button
+          class="button--secondary"
+          type="button"
+          [disabled]="pending()"
+          (click)="errors.set([]); confirmRoute.set(true)"
+        >
+          Видалити маршрут
+        </button>
+      }
+      @if (permissions().has('share:routes')) {
+        <button
+          class="button--secondary"
+          type="button"
+          [disabled]="pending()"
+          (click)="share(selected)"
+        >
+          Поширити маршрут
+        </button>
+        @if (selected.tripId === null && owns()) {
+          <button
+            class="button--secondary"
+            type="button"
+            [disabled]="pending()"
+            (click)="errors.set([]); changingVisibility.set(true)"
+          >
+            {{ selected.isShared ? 'Зробити приватним' : 'Зробити відкритим' }}
+          </button>
+        }
+      }
+      <button
+        class="button--secondary"
+        type="button"
+        [attr.aria-expanded]="activeComments() === 'route'"
+        (click)="activeComments.set(activeComments() === 'route' ? null : 'route')"
+      >
+        Коментарі маршруту
+      </button>
+    </div>
+    @if (confirmRoute()) {
+      <app-confirm-dialog
+        title="Видалення маршруту"
+        [message]="'Видалити маршрут «' + selected.name + '»?'"
+        confirmLabel="Видалити"
+        [danger]="true"
+        [busy]="pending()"
+        [errors]="errors()"
+        (confirmed)="remove(selected)"
+        (dismissed)="confirmRoute.set(false)"
+      />
+    }
+    @if (copying()) {
+      <app-confirm-dialog
+        title="Створення копії маршруту"
+        [message]="'Створити приватну копію маршруту «' + selected.name + '» з його точками?'"
+        confirmLabel="Створити копію"
+        [busy]="pending()"
+        [errors]="errors()"
+        (confirmed)="copyRoute(selected)"
+        (dismissed)="copying.set(false)"
+      />
+    }
+    @if (changingVisibility()) {
+      <app-confirm-dialog
+        title="Зміна видимості маршруту"
+        [message]="selected.isShared ? 'Зробити шаблон маршруту приватним?' : 'Відкрити шаблон маршруту для читачів?'"
+        confirmLabel="Зберегти"
+        [busy]="pending()"
+        [errors]="errors()"
+        (confirmed)="share(selected, !selected.isShared)"
+        (dismissed)="changingVisibility.set(false)"
+      />
+    }
+    @if (sharing(); as shareResult) {
+      <div class="workspace-form">
+        <app-share-link label="Посилання на маршрут" [url]="shareResult.link" />
+        <span role="status">{{
+          shareResult.isShared
+            ? 'Посилання діє для читачів із доступом до API.'
+            : 'Посилання діє для користувачів із доступом до маршруту.'
+        }}</span>
+      </div>
+    }
+  </section>
+  @if (activeComments() === 'route') {
+    <app-comments-panel
+      [path]="routeComments(selected.routeId)"
+      [canModerate]="selected.tripId !== null && owns()"
+    />
+  }
+  @if (selected.tripId; as tripId) {
+    <section class="surface workspace-panel" aria-label="Точки маршруту подорожі">
+      <app-trip-itinerary [tripId]="tripId" [canManage]="owns()" [canCollaborate]="canEdit()" />
+    </section>
+  } @else {
+    <section class="surface workspace-panel">
+      <h2>Точки маршруту</h2>
+      @if (canEditTemplatePoints()) {
+        <button type="button" [disabled]="pending()" (click)="errors.set([]); pointEditor.set('new')">
+          Додати точку
+        </button>
+      }
+      @if (pointEditor()) {
+        <app-action-dialog
+          [title]="pointEditor() === 'new' ? 'Додавання точки' : 'Редагування точки'"
+          [busy]="pending()"
+          [errors]="errors()"
+          [wide]="true"
+          (dismissed)="pointEditor.set(null)"
+        >
+          <app-stop-form
+            [initial]="initialPoint()"
+            [templatePoint]="true"
+            [pending]="pending()"
+            (saved)="savePoint($event)"
+            (canceled)="pointEditor.set(null)"
+          />
+        </app-action-dialog>
+      }
+      @if (confirmPoint(); as point) {
+        <app-confirm-dialog
+          title="Видалення точки"
+          [message]="'Видалити точку «' + point.title + '»?'"
+          confirmLabel="Видалити"
+          [danger]="true"
+          [busy]="pending()"
+          [errors]="errors()"
+          (confirmed)="removePoint(point)"
+          (dismissed)="confirmPoint.set(null)"
+        />
+      }
+      <ol class="workspace-list">
+        @for (point of selected.points; track point.routePointId) {
+          <li>
+            <strong>{{ $index + 1 }}. {{ point.title }}</strong>
+            <time [attr.datetime]="point.startDateTime">{{
+              point.startDateTime | date: 'dd.MM.yyyy, HH:mm'
+            }}</time>
+            @if (point.address) {
+              <span>{{ point.address }}</span>
+            }
+            @if (point.description) {
+              <p>{{ point.description }}</p>
+            }
+            <div class="actions">
+              @if (canEditTemplatePoints()) {
+                <button
+                  class="button--secondary"
+                  type="button"
+                  [disabled]="pending()"
+                  (click)="errors.set([]); pointEditor.set(point)"
+                >
+                  Редагувати точку
+                </button>
+                <button
+                  class="button--secondary"
+                  type="button"
+                  [disabled]="pending()"
+                  (click)="errors.set([]); confirmPoint.set(point)"
+                >
+                  Видалити точку
+                </button>
+              }
+              <button
+                class="button--secondary"
+                type="button"
+                [attr.aria-expanded]="activeComments() === point.routePointId"
+                (click)="
+                  activeComments.set(
+                    activeComments() === point.routePointId ? null : point.routePointId
+                  )
+                "
+              >
+                Коментарі точки
+              </button>
+            </div>
+            @if (activeComments() === point.routePointId) {
+              <app-comments-panel
+                [path]="pointComments(selected, point)"
+                [canModerate]="selected.tripId !== null && owns()"
+              />
+            }
+          </li>
+        } @empty {
+          <li>Точок поки немає або вони недоступні.</li>
+        }
+      </ol>
+    </section>
+  }
+}
+@if (routeId() !== undefined) {
+  <p><a routerLink="/routes">До списку маршрутів</a></p>
+}

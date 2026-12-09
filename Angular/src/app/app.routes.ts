@@ -4,7 +4,13 @@ import { tripOwnerGuard } from './features/trips/trip-owner-guard';
 import { tripResolver } from './features/trips/trip-resolver';
 
 export const routes: Routes = [
-  { path: '', pathMatch: 'full', redirectTo: 'trips' },
+  { path: '', pathMatch: 'full', redirectTo: 'home' },
+  {
+    path: 'home',
+    canActivate: [authGuard],
+    loadComponent: () => import('./features/home/home-page').then((m) => m.HomePage),
+    title: 'Головна | Trip Planner',
+  },
   {
     path: 'sign-in',
     loadComponent: () => import('./core/auth/access-page').then((m) => m.AccessPage),
@@ -45,5 +51,23 @@ export const routes: Routes = [
     canActivate: [authGuard],
     loadComponent: () => import('./features/trips/trips-page').then((m) => m.TripsPage),
     title: 'Поїздки | Trip Planner',
+  },
+  {
+    path: 'routes',
+    canActivate: [requireTripPermissions('read:routes')],
+    loadComponent: () => import('./features/routes/routes-page').then((m) => m.RoutesPage),
+    title: 'Маршрути | Trip Planner',
+  },
+  {
+    path: 'routes/:routeId',
+    canActivate: [requireTripPermissions('read:routes')],
+    loadComponent: () => import('./features/routes/routes-page').then((m) => m.RoutesPage),
+    title: 'Деталі маршруту | Trip Planner',
+  },
+  {
+    path: '**',
+    loadComponent: () => import('./core/auth/access-page').then((m) => m.AccessPage),
+    data: { mode: 'not-found' },
+    title: 'Сторінку не знайдено | Trip Planner',
   },
 ];

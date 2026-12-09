@@ -1,0 +1,20 @@
+<section class="home">
+  <div class="intro">
+    <h1>Головна</h1>
+    <div class="home-actions">
+      <a class="button" routerLink="/trips">Переглянути подорожі</a>
+      @if (canCreate()) {
+        <button type="button" class="button--secondary" (click)="creating.set(true)">
+          Створити подорож
+        </button>
+      }
+    </div>
+  </div>
+  <div class="cover-frame">
+    <img class="cover" src="images/carpathian-valley.jpg" alt="" fetchpriority="high" />
+  </div>
+</section>
+@if (creating()) {
+  <app-trip-form mode="create" [embedded]="true"
+    (saved)="saveTrip($event)" (dismissed)="creating.set(false)" />
+}

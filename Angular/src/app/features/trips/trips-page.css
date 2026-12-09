@@ -1,0 +1,14 @@
+.trips-hero {
+  --page-heading-font: var(--font-historical);
+  --page-heading-size: clamp(3.5rem, 10vw, 6rem);
+  --page-heading-space: 0;
+  display: flex;
+  align-items: end;
+  min-height: clamp(10rem, 23vw, 16rem);
+  margin-bottom: clamp(1.5rem, 4vw, 3rem);
+  border-radius: 1rem;
+  padding: clamp(1.25rem, 6vw, 3rem);
+  background:
+    radial-gradient(ellipse at 95% 15%, #657456 0, transparent 63%), var(--color-dark-olive);
+  color: var(--color-surface);
+}

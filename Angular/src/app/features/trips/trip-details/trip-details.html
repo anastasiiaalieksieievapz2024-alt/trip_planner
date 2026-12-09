@@ -1,50 +1,245 @@
-<app-page-heading title="Деталі поїздки" />
-@let details = result();
+@let details = currentResult();
 @switch (details.status) {
   @case ('loaded') {
+    @let trip = details.trip;
+    @let state = tripStatus(trip.status);
     @if (deletion() === 'deleted') {
-      <p role="status">Поїздку видалено.</p>
+      <p class="notice" role="status">Поїздку видалено.</p>
     } @else {
-      @if (saved === 'created' || saved === 'updated') {
-        <p role="status">{{ saved === 'created' ? 'Поїздку створено.' : 'Зміни збережено.' }}</p>
+      @if (saved === 'created' || saved === 'updated' || updated()?.previous === result()) {
+        <p class="notice" role="status">
+          {{ updated()?.previous === result() || saved === 'updated' ? 'Зміни збережено.' : 'Поїздку створено.' }}
+        </p>
       }
-      <h2>{{ details.trip.tripName }}</h2>
-      <p>Поїздка № {{ details.trip.tripId }}</p>
-      <p>Місце призначення: {{ details.trip.destination }}</p>
-      <p>Категорія: {{ details.trip.category }}</p>
-      <p>Дати: {{ details.trip.startDate | tripDateRange: details.trip.endDate }}</p>
-      @if (details.trip.description) {
-        <p>{{ details.trip.description }}</p>
-      }
-      @if (details.trip.planningNotes) {
-        <p>Нотатки: {{ details.trip.planningNotes }}</p>
-      }
-      @if (details.trip.canManage) {
-        <a [routerLink]="['/trips', details.trip.tripId, 'edit']">Редагувати поїздку</a>
-        @if (deleteErrors().length) {
-          <ul role="alert">
-            @for (message of deleteErrors(); track $index) {
-              <li>{{ message }}</li>
-            }
-          </ul>
+      <header class="trip-hero">
+        <img [src]="cover(trip.coverUrl)" alt="" />
+        <div class="hero-content">
+          <span class="travel-badge" [attr.data-status]="state.id">{{ state.label }}</span>
+          <h1>{{ trip.tripName }}</h1>
+          <p>
+            ⌖ {{ trip.destination }} <span aria-hidden="true">·</span>
+            {{ trip.startDate | tripDateRange: trip.endDate }}
+          </p>
+        </div>
+      </header>
+      <div class="trip-toolbar">
+        <div class="actions">
+          <span class="muted"
+            >{{ categoryLabel(trip.category) }} ·
+            {{
+              trip.travelType === 'group' ||
+              (trip.travelType == null && (trip.memberNames?.length ?? 0) > 1)
+                ? 'Групова'
+                : 'Індивідуальна'
+            }}
+            подорож</span
+          >
+          @if (trip.memberNames?.length) {
+            <div class="avatars" aria-label="Учасники">
+              @for (name of trip.memberNames?.slice(0, 5); track $index) {
+                <span [title]="name" [attr.aria-label]="name">{{ initials(name) }}</span>
+              }
+              @if ((trip.memberNames?.length ?? 0) > 5) {
+                <span>+{{ (trip.memberNames?.length ?? 0) - 5 }}</span>
+              }
+            </div>
+          }
+        </div>
+        <div class="actions">
+          @if (trip.canManage) {
+            <button type="button" class="button--secondary" (click)="editing.set(true)">
+              Редагувати поїздку
+            </button>
+          }
+          <button
+            class="button--secondary"
+            type="button"
+            [attr.aria-expanded]="sharing()"
+            (click)="sharing.set(!sharing())"
+          >
+            Поширити поїздку
+          </button>
+        </div>
+      </div>
+      <div class="trip-tabs" role="tablist" aria-label="Розділи подорожі" (focusout)="resetTabFocus($event)">
+        @for (item of tabs; track item.id; let index = $index) {
+          <button
+            #tabButton
+            [id]="'trip-tab-' + item.id"
+            type="button"
+            role="tab"
+            [class.active]="tab() === item.id"
+            [attr.aria-selected]="tab() === item.id"
+            aria-controls="trip-tab-content"
+            [tabIndex]="(focusedTab() ?? tab()) === item.id ? 0 : -1"
+            (focus)="focusedTab.set(item.id)"
+            (keydown)="onTabKeydown($event, index)"
+            (click)="openTab(item.id)"
+          >
+            {{ item.label }}
+          </button>
         }
-        @switch (deletion()) {
-          @case ('idle') {
-            <button type="button" (click)="deletion.set('confirm')">Видалити поїздку</button>
+      </div>
+      @if (sharing()) {
+        <section class="surface workspace-panel">
+          <h2>Поширення поїздки</h2>
+          <p role="status">
+            {{
+              details.trip.isPublic
+                ? 'Поїздка відкрита для читачів із доступом до API.'
+                : 'Поїздка видима власнику й учасникам.'
+            }}
+          </p>
+          <app-share-link label="Посилання на поїздку" [url]="tripLink(details.trip.tripId)" />
+          @if (details.trip.canManage) {
+            <p>
+              <button
+                class="button--secondary"
+                type="button"
+                (click)="shareErrors.set([]); changingVisibility.set(true)"
+                [disabled]="sharePending()"
+              >
+                {{
+                  details.trip.isPublic
+                    ? 'Зробити приватною'
+                    : 'Зробити відкритою'
+                }}
+              </button>
+            </p>
           }
-          @case ('confirm') {
-            <p>Видалити цю поїздку?</p>
-            <button type="button" (click)="deleteTrip()">Підтвердити видалення</button>
-            <button type="button" (click)="deletion.set('idle')">Скасувати</button>
+
+        </section>
+      }
+
+      <div id="trip-tab-content" role="tabpanel" [attr.aria-labelledby]="'trip-tab-' + tab()" tabindex="0">
+        @switch (tab()) {
+          @case ('overview') {
+            <div class="overview-stats">
+              <article class="surface">
+                <span>Тривалість</span><strong>{{ tripDays(trip.startDate, trip.endDate) }}</strong
+                ><small>днів у подорожі</small>
+              </article>
+              <article class="surface">
+                <span>Учасники</span><strong>{{ trip.memberNames?.length || '—' }}</strong
+                ><small>у спільному плані</small>
+              </article>
+              <article class="surface">
+                <span>Бронювання</span
+                ><strong>{{ overviewEvents.hasValue() ? bookingCount().length : '—' }}</strong
+                ><small>у маршруті</small>
+              </article>
+              <article class="surface">
+                <span>Готові документи</span
+                ><strong>
+                  @if (overviewDocs.hasValue()) {
+                    {{ readyDocs() }} / {{ overviewDocs.value().length }}
+                  } @else {
+                    —
+                  }</strong
+                ><small>у чеклісті</small>
+              </article>
+            </div>
+            <div class="overview-grid">
+              <section class="surface workspace-panel">
+                <h2>Про подорож</h2>
+                <p>{{ trip.description || 'Опис подорожі ще не додано.' }}</p>
+                @if (trip.planningNotes) {
+                  <p class="preserve-lines">{{ trip.planningNotes }}</p>
+                }
+                @if (trip.routeId; as routeId) {
+                  <a [routerLink]="['/routes', routeId]">Деталі маршруту →</a>
+                }
+              </section>
+              <section class="surface workspace-panel">
+                <h2>Найближчі події</h2>
+                @if (overviewEvents.isLoading()) {
+                  <p role="status">Завантаження подій…</p>
+                } @else if (overviewEvents.error()) {
+                  <p role="alert">Не вдалося завантажити події.</p>
+                } @else {
+                  <ul class="workspace-list">
+                    @for (event of upcoming(); track event.itemId) {
+                      <li>
+                        <strong>{{ event.title }}</strong
+                        ><span>{{ event.startDateTime | date: 'dd.MM.yyyy, HH:mm' }}</span>
+                      </li>
+                    } @empty {
+                      <li>Майбутніх подій поки немає.</li>
+                    }
+                  </ul>
+                }
+                @if (bookingCount().length) {
+                  <p>
+                    Підтверджено бронювань: {{ confirmedBookings() }} з {{ bookingCount().length }}
+                  </p>
+                }
+                <button class="button--secondary" type="button" (click)="openTab('itinerary'); focusTab('itinerary')">
+                  Перейти до маршруту
+                </button>
+              </section>
+            </div>
           }
-          @case ('deleting') {
-            <p role="status">Видалення поїздки…</p>
+          @case ('members') {
+            <app-members-panel [tripId]="trip.tripId" [canManage]="trip.canManage" />
           }
+          @case ('documents') {
+            <app-trip-documents [tripId]="trip.tripId" />
+          }
+          @case ('comments') {
+            <app-comments-panel [path]="tripComments(trip.tripId)" [canModerate]="trip.canManage" />
+          }
+        }
+        <div id="trip-itinerary-panel">
+          @if (tab() === 'itinerary' || tab() === 'map' || tab() === 'bookings') {
+            <app-trip-itinerary
+              [tripId]="trip.tripId"
+              [canManage]="trip.canManage"
+              [canCollaborate]="trip.canCollaborate ?? false"
+              [mode]="tab() === 'map' ? 'map' : tab() === 'bookings' ? 'bookings' : 'itinerary'"
+              [coverUrl]="cover(trip.coverUrl)"
+              [startDate]="trip.startDate"
+            />
+          }
+        </div>
+      </div>
+      @if (trip.canManage) {
+        <div class="actions delete-actions">
+          <button class="button--secondary" type="button" (click)="deletion.set('confirm')">
+            Видалити поїздку
+          </button>
+        </div>
+        @if (deletion() === 'confirm' || deletion() === 'deleting') {
+          <app-confirm-dialog
+            title="Видалення поїздки"
+            [message]="'Видалити «' + trip.tripName + '» разом із маршрутом і документами?'"
+            confirmLabel="Підтвердити видалення"
+            [danger]="true"
+            [busy]="deletion() === 'deleting'"
+            [errors]="deleteErrors()"
+            (confirmed)="deleteTrip()"
+            (dismissed)="cancelDelete()"
+          />
+        }
+        @if (editing()) {
+          <app-trip-form mode="edit" [result]="details" [embedded]="true"
+            (saved)="saveTrip($event)" (dismissed)="editing.set(false)" />
+        }
+        @if (changingVisibility()) {
+          <app-confirm-dialog
+            title="Зміна видимості поїздки"
+            [message]="trip.isPublic ? 'Зробити поїздку приватною?' : 'Відкрити поїздку для читачів?'"
+            confirmLabel="Зберегти"
+            [busy]="sharePending()"
+            [errors]="shareErrors()"
+            (confirmed)="setVisibility()"
+            (dismissed)="changingVisibility.set(false)"
+          />
         }
       }
     }
   }
   @case ('invalid-id') {
+    <app-page-heading title="Деталі поїздки" />
     <p role="alert">Некоректний ідентифікатор поїздки.</p>
   }
   @case ('unauthorized') {

@@ -86,7 +86,7 @@ internal static class Verification
             });
         await database.SaveChangesAsync();
 
-        await CheckOpenApiAsync(client);
+        await CheckOpenApiAsync(client, collection);
         var ownerToken = Mint(key, "owner", [.. ReaderPermissions, "create:routes", "create:trips"]);
         var participantToken = Mint(key, "participant", ReaderPermissions);
         var readerToken = Mint(key, "reader", ReaderPermissions);
@@ -99,7 +99,130 @@ internal static class Verification
             ["participantToken"] = participantToken,
             ["readerToken"] = readerToken
         };
+        await CheckTravelWorkspaceAsync(client, ownerToken, readerToken);
+        await CheckRouteCopyAsync(client, database, ownerToken, readerToken,
+            Mint(key, "reader", [.. ReaderPermissions, "create:routes"]));
         return await RunNewmanAsync(Path.GetFullPath(collection), variables);
+    }
+
+    private static async Task CheckTravelWorkspaceAsync(HttpClient client, string owner, string reader)
+    {
+        var import = await Task.WhenAll(Enumerable.Range(0, 2)
+            .Select(_ => Read(HttpMethod.Post, "/api/trips/demo", owner, new { })));
+        if (import.Sum(x => x.GetProperty("imported").GetInt32()) != 10)
+            throw new InvalidOperationException("Demo trips were missing or duplicated.");
+
+        var result = await Read(HttpMethod.Get, "/api/trips?search=Рим&status=planned&travelType=group", owner);
+        var rome = result.GetProperty("items").EnumerateArray().Single();
+        if (rome.GetProperty("tripName").GetString() != "Античний Рим" ||
+            rome.GetProperty("memberNames").GetArrayLength() != 1 ||
+            rome.GetProperty("coverUrl").GetString() != "/images/rome-panorama.jpg")
+            throw new InvalidOperationException("Trip search or card metadata is incomplete.");
+
+        var tripId = rome.GetProperty("tripId").GetInt32();
+        var path = $"/api/trips/{tripId}";
+        var itinerary = await Read(HttpMethod.Get, path + "/itinerary?pageSize=100", owner);
+        var stops = itinerary.GetProperty("items").EnumerateArray().ToArray();
+        if (stops.Length < 10 || !stops.Any(x => x.GetProperty("latitude").GetDecimal() == 41.8902m) ||
+            !stops.Any(x => x.GetProperty("bookings").GetArrayLength() != 0))
+            throw new InvalidOperationException("Demo points and bookings were not imported.");
+
+        var readerProfile = await Read(HttpMethod.Get, "/api/test/protected", reader);
+        var userId = readerProfile.GetProperty("plannerUserId").GetInt32();
+        using var invited = await ExpectAsync(client, HttpMethod.Post, path + "/members", owner,
+            new { userId, role = "Observer" }, HttpStatusCode.Created);
+        var observerTrip = await Read(HttpMethod.Get, path, reader);
+        if (observerTrip.GetProperty("canCollaborate").GetBoolean())
+            throw new InvalidOperationException("A read-only member was granted editing permissions.");
+        using var denied = await ExpectAsync(client, HttpMethod.Get, path + "/documents", reader, null, HttpStatusCode.Forbidden);
+        using var promoted = await ExpectAsync(client, HttpMethod.Put, path + $"/members/{userId}", owner,
+            new { role = "Participant" }, HttpStatusCode.NoContent);
+
+        var document = await Read(HttpMethod.Post, path + "/documents", reader,
+            new { name = "Sample checklist", category = "Tickets", ready = true, required = true,
+                fileName = "sample.txt", fileContent = Convert.ToBase64String("demo test"u8) });
+        var docId = document.GetProperty("id").GetInt32();
+        var docPath = path + $"/documents/{docId}";
+        using var download = await ExpectAsync(client, HttpMethod.Get, docPath + "/file", owner, null, HttpStatusCode.OK);
+        if (await download.Content.ReadAsStringAsync() != "demo test")
+            throw new InvalidOperationException("The attachment did not round-trip.");
+        using var removed = await ExpectAsync(client, HttpMethod.Delete, docPath, owner, null, HttpStatusCode.NoContent);
+
+        var added = await PostAsync(client, path + "/itinerary", reader, new {
+            itineraryItemTypeId = 1, title = "Metro", startDateTime = "2027-08-04T12:00:00",
+            endDateTime = "2027-08-04T12:20:00", latitude = 41.89, longitude = 12.49, transportMode = "metro",
+            booking = new { bookingNumber = "DEMO-TEST", provider = "Metro", price = 15, currency = "EUR", status = "confirmed" }
+        });
+        var bookingId = added.GetProperty("bookings")[0].GetProperty("bookingId").GetInt32();
+        var itemId = added.GetProperty("itemId").GetInt32();
+        using var bookingRemoved = await ExpectAsync(client, HttpMethod.Delete, path + $"/bookings/{bookingId}", reader, null, HttpStatusCode.NoContent);
+        using var eventRemoved = await ExpectAsync(client, HttpMethod.Delete, path + $"/itinerary/{itemId}", reader, null, HttpStatusCode.NoContent);
+
+        var empty = await PostAsync(client, "/api/trips", owner, new {
+            tripName = "Empty workspace", destination = "Lviv", startDate = "2027-09-10", endDate = "2027-09-11",
+            startEmpty = true, tripCategoryId = 1, travelType = "solo", status = "draft"
+        });
+        using var emptyDeleted = await ExpectAsync(client, HttpMethod.Delete, $"/api/trips/{empty.GetProperty("tripId").GetInt32()}", owner, null, HttpStatusCode.NoContent);
+        using var deleted = await ExpectAsync(client, HttpMethod.Delete, path, owner, null, HttpStatusCode.NoContent);
+        Console.WriteLine("Demo import, search, read-only membership, documents, attachments and bookings verified.");
+
+        async Task<JsonElement> Read(HttpMethod method, string url, string token, object? payload = null)
+        {
+            using var response = await ExpectAsync(client, method, url, token, payload, HttpStatusCode.OK);
+            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            return json.RootElement.Clone();
+        }
+    }
+
+    private static async Task CheckRouteCopyAsync(HttpClient client, KpzDbContext database,
+        string owner, string reader, string copyOwner)
+    {
+        var first = new
+        {
+            sequence = 0, itineraryItemTypeId = 4, title = "Original point",
+            startDateTime = "2027-08-01T10:00:00", endDateTime = "2027-08-01T11:00:00",
+            latitude = 41.89, longitude = 12.49
+        };
+        var source = await PostAsync(client, "/api/routes", owner, new { name = "Copy source", points = new[] { first } });
+        var sourceId = source.GetProperty("routeId").GetInt32();
+        var sourcePath = $"/api/routes/{sourceId}";
+        using var privateRoute = await ExpectAsync(client, HttpMethod.Post, sourcePath + "/copy",
+            copyOwner, new { }, HttpStatusCode.NotFound);
+        await PostAsync(client, sourcePath + "/comments", owner, new { content = "Stored source comment" });
+        if (!await database.RouteComments.AsNoTracking().AnyAsync(x => x.RouteId == sourceId && x.Content == "Stored source comment"))
+            throw new InvalidOperationException("The API accepted a comment without persisting it.");
+
+        using var published = await ExpectAsync(client, HttpMethod.Post, sourcePath + "/share", owner,
+            new { isShared = true }, HttpStatusCode.OK);
+        using var denied = await ExpectAsync(client, HttpMethod.Post, sourcePath + "/copy",
+            reader, new { }, HttpStatusCode.Forbidden);
+        var copy = await PostAsync(client, sourcePath + "/copy", copyOwner, new { });
+        var copyId = copy.GetProperty("routeId").GetInt32();
+        var copiedPath = $"/api/routes/{copyId}";
+        var points = copy.GetProperty("points");
+        if (copy.GetProperty("ownerId").GetInt32() == source.GetProperty("ownerId").GetInt32() ||
+            copy.GetProperty("isShared").GetBoolean() || copy.GetProperty("tripId").ValueKind != JsonValueKind.Null ||
+            points.GetArrayLength() != 1 || points[0].GetProperty("latitude").GetDecimal() != 41.89m)
+            throw new InvalidOperationException("The route was not copied as an independent, private template.");
+
+        var edited = first with { title = "Edited point" };
+        var added = first with { sequence = 1, title = "New point" };
+        using var save = await ExpectAsync(client, HttpMethod.Put, copiedPath, copyOwner,
+            new { name = "My copy", points = new[] { edited, added } }, HttpStatusCode.OK);
+        using var remove = await ExpectAsync(client, HttpMethod.Put, copiedPath, copyOwner,
+            new { name = "My copy", points = new[] { added } }, HttpStatusCode.OK);
+        var copiedTitles = await database.RoutePoints.AsNoTracking().Where(x => x.RouteId == copyId)
+            .Select(x => x.Title).ToArrayAsync();
+        var originalTitle = await database.RoutePoints.AsNoTracking().Where(x => x.RouteId == sourceId)
+            .Select(x => x.Title).SingleAsync();
+        if (!copiedTitles.SequenceEqual(new[] { "New point" }) || originalTitle != first.title ||
+            !await database.RouteComments.AsNoTracking().AnyAsync(x => x.RouteId == sourceId) ||
+            await database.RouteComments.AsNoTracking().AnyAsync(x => x.RouteId == copyId))
+            throw new InvalidOperationException("Editing the new template affected the original route or its comments.");
+
+        using var removedCopy = await ExpectAsync(client, HttpMethod.Delete, copiedPath, copyOwner, null, HttpStatusCode.NoContent);
+        using var removedSource = await ExpectAsync(client, HttpMethod.Delete, sourcePath, owner, null, HttpStatusCode.NoContent);
+        Console.WriteLine("Private route copying, point CRUD and SQL comment persistence verified.");
     }
 
     private static async Task CheckMigrationHistoryAsync(KpzDbContext database)
@@ -171,7 +294,7 @@ internal static class Verification
         Console.WriteLine("Legacy migration preserved routes, trip membership, bookings and all three comment types.");
     }
 
-    private static async Task CheckOpenApiAsync(HttpClient client)
+    private static async Task CheckOpenApiAsync(HttpClient client, string collectionPath)
     {
         using var openApi = JsonDocument.Parse(await client.GetStringAsync("/openapi/v1.json"));
         var root = openApi.RootElement;
@@ -185,10 +308,33 @@ internal static class Verification
                 .GetProperty("application/json").TryGetProperty("example", out _))
             throw new InvalidOperationException("Missing operation security or response example.");
 
+        using var collection = JsonDocument.Parse(await File.ReadAllTextAsync(collectionPath));
+        var collectionItems = collection.RootElement.GetProperty("item").EnumerateArray()
+            .SelectMany(group => group.GetProperty("item").EnumerateArray()).ToArray();
+        var paths = root.GetProperty("paths");
+        var descriptions = paths.EnumerateObject()
+            .SelectMany(path => path.Value.EnumerateObject())
+            .Where(method => method.Value.ValueKind == JsonValueKind.Object && method.Value.TryGetProperty("description", out _))
+            .Select(method => method.Value.GetProperty("description").GetString() ?? "").ToArray();
+        var documented = descriptions.SelectMany(description => description.Split('\n'))
+            .Count(line => line.StartsWith("- **", StringComparison.Ordinal) &&
+                line.Contains(", HTTP ", StringComparison.Ordinal));
+        if (documented != collectionItems.Length)
+            throw new InvalidOperationException($"Scalar shows {documented} of {collectionItems.Length} collection scenarios.");
+
+        var download = paths.GetProperty("/api/trips/{tripId}/documents/{id}/file").GetProperty("get")
+            .GetProperty("responses").GetProperty("200").GetProperty("content").GetProperty("application/octet-stream");
+        if (download.GetProperty("schema").GetProperty("format").GetString() != "binary" ||
+            !paths.GetProperty("/api/routes/{id}/copy").GetProperty("post").GetProperty("responses")
+                .GetProperty("201").GetProperty("content").GetProperty("application/json").TryGetProperty("example", out _) ||
+            !paths.GetProperty("/api/trips/demo").GetProperty("post").GetProperty("responses")
+                .GetProperty("200").GetProperty("content").GetProperty("application/json").TryGetProperty("example", out _))
+            throw new InvalidOperationException("Missing Scalar metadata for an added operation.");
+
         var scalar = await client.GetStringAsync("/scalar/v1");
         if (!scalar.Contains("scalar", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Scalar did not serve its reference page.");
-        Console.WriteLine("Anonymous Scalar and OpenAPI, Bearer scheme, and itinerary example verified.");
+        Console.WriteLine("Scalar, OpenAPI, Postman scenario coverage and examples verified.");
     }
 
     private static async Task CheckPermissionsAsync(HttpClient client, SymmetricSecurityKey key, string owner, string reader)

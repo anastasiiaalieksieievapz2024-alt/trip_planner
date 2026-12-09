@@ -1,14 +1,16 @@
-@if (mode() === 'sign-in') {
-  <h1>Вхід до Trip Planner</h1>
-  @if (session.configured) {
-    <button type="button" (click)="signIn()">Увійти через Auth0</button>
-    @if (loginError()) {
-      <p role="alert">Не вдалося почати вхід. Спробуйте ще раз.</p>
+<section class="surface access-card">
+  @if (mode() === 'sign-in') {
+    <h1>Вхід до Trip Planner</h1>
+    @if (session.configured) {
+      <button type="button" (click)="signIn()">Увійти через Auth0</button>
+      @if (loginError()) {
+        <p class="notice notice--error" role="alert">Не вдалося почати вхід. Спробуйте ще раз.</p>
+      }
+    } @else {
+      <p>Вхід стане доступним після налаштування Auth0.</p>
     }
   } @else {
-    <p>Вхід стане доступним після налаштування Auth0.</p>
+    <h1>{{ mode() === 'not-found' ? 'Сторінку не знайдено' : 'Доступ до сторінки обмежено' }}</h1>
+    <a class="button button--secondary" routerLink="/trips">До списку поїздок</a>
   }
-} @else {
-  <h1>Доступ до сторінки обмежено</h1>
-  <a routerLink="/trips">До списку поїздок</a>
-}
+</section>

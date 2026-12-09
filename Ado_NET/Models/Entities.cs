@@ -86,6 +86,13 @@ public sealed class Trip
     public string? Description { get; set; }
     // Додаткові нотатки планування, додані окремою міграцією.
     public string? PlanningNotes { get; set; }
+    [System.ComponentModel.DataAnnotations.MaxLength(1600)]
+    public string? CoverUrl { get; set; }
+    [System.ComponentModel.DataAnnotations.MaxLength(12)]
+    public string? TravelType { get; set; }
+    [System.ComponentModel.DataAnnotations.MaxLength(12)]
+    public string? Status { get; set; }
+    public int? DemoNumber { get; set; }
     // Токен rowversion для виявлення конкурентних змін у SQL Server.
     public byte[] RowVersion { get; set; } = [];
     // Навігаційне посилання на власника поїздки.
@@ -157,6 +164,10 @@ public sealed class ItineraryItem
     // Зовнішній ключ на довідник типів пунктів маршруту.
     public int ItineraryItemTypeId { get; set; }
     public int? RouteSequence { get; set; }
+    [System.ComponentModel.DataAnnotations.MaxLength(16)]
+    public string? TransportMode { get; set; }
+    [System.ComponentModel.DataAnnotations.MaxLength(1000)]
+    public string? Notes { get; set; }
     public required string Title { get; set; }
     public string? Description { get; set; }
     public DateTime StartDateTime { get; set; }
@@ -181,6 +192,11 @@ public sealed class Booking
     public decimal Price { get; set; }
     public required string Status { get; set; }
     public string? ConfirmationDetails { get; set; }
+    [System.ComponentModel.DataAnnotations.MaxLength(3)]
+    public string? Currency { get; set; }
+    [System.ComponentModel.DataAnnotations.MaxLength(255)]
+    public string? FileName { get; set; }
+    public byte[]? FileContent { get; set; }
     public ItineraryItem Item { get; set; } = null!;
 }
 
@@ -193,6 +209,10 @@ public sealed class TripDocument
     public required string DocumentType { get; set; }
     public required string FilePath { get; set; }
     public bool IsRequired { get; set; }
+    public bool IsReady { get; set; }
+    [System.ComponentModel.DataAnnotations.MaxLength(255)]
+    public string? FileName { get; set; }
+    public byte[]? FileContent { get; set; }
     public DateOnly? ExpirationDate { get; set; }
     public Trip Trip { get; set; } = null!;
 }

@@ -42,7 +42,7 @@ public sealed class ItineraryItemService(KpzDbContext db, PlannerAccess access) 
             .Take(query.PageSize)
             .Select(item => new StopData(
                 item.ItemId, item.Type.Name, item.Title, item.Description,
-                item.StartDateTime, item.EndDateTime, item.Address, item.Latitude, item.Longitude))
+                item.StartDateTime, item.EndDateTime, item.Address, item.Latitude, item.Longitude, item.Notes, item.TransportMode, item.ItineraryItemTypeId))
             .ToListAsync(cancellationToken);
 
         var resultItems = await AddBookingsAsync(stops, await access.AllowsAsync(user, trip, TripOperation.Collaborate), cancellationToken);
@@ -63,7 +63,7 @@ public sealed class ItineraryItemService(KpzDbContext db, PlannerAccess access) 
             .Where(item => item.TripId == tripId && item.ItemId == itemId)
             .Select(item => new StopData(
                 item.ItemId, item.Type.Name, item.Title, item.Description,
-                item.StartDateTime, item.EndDateTime, item.Address, item.Latitude, item.Longitude))
+                item.StartDateTime, item.EndDateTime, item.Address, item.Latitude, item.Longitude, item.Notes, item.TransportMode, item.ItineraryItemTypeId))
             .SingleOrDefaultAsync(cancellationToken);
         if (stop is null)
         {
@@ -95,6 +95,7 @@ public sealed class ItineraryItemService(KpzDbContext db, PlannerAccess access) 
         }
 
         var item = DomainDtoMapper.ToEntity(request, trip.TripId);
+        if (request.Booking is { } booking) ApplyBooking(item, booking);
         db.ItineraryItems.Add(item);
         await db.SaveChangesAsync(cancellationToken);
 
@@ -111,7 +112,7 @@ public sealed class ItineraryItemService(KpzDbContext db, PlannerAccess access) 
             return new(ItineraryItemMutationStatus.TripNotFound, null);
         }
 
-        var item = await db.ItineraryItems.SingleOrDefaultAsync(
+        var item = await db.ItineraryItems.Include(x => x.Bookings).SingleOrDefaultAsync(
             candidate => candidate.TripId == tripId && candidate.ItemId == itemId, cancellationToken);
         if (item is null)
         {
@@ -130,7 +131,11 @@ public sealed class ItineraryItemService(KpzDbContext db, PlannerAccess access) 
             return new(ItineraryItemMutationStatus.TypeNotFound, null);
         }
 
+        if (request.Booking?.BookingId is int bookingId && item.Bookings.All(x => x.BookingId != bookingId))
+            return new(ItineraryItemMutationStatus.ItemNotFound, null);
+
         DomainDtoMapper.Apply(request, item);
+        if (request.Booking is { } booking) ApplyBooking(item, booking);
         await db.SaveChangesAsync(cancellationToken);
 
         return new(ItineraryItemMutationStatus.Succeeded,
@@ -146,7 +151,7 @@ public sealed class ItineraryItemService(KpzDbContext db, PlannerAccess access) 
             return false;
         }
 
-        var item = await db.ItineraryItems.SingleOrDefaultAsync(
+        var item = await db.ItineraryItems.Include(x => x.Bookings).SingleOrDefaultAsync(
             candidate => candidate.TripId == tripId && candidate.ItemId == itemId, cancellationToken);
         if (item is null)
         {
@@ -158,16 +163,40 @@ public sealed class ItineraryItemService(KpzDbContext db, PlannerAccess access) 
         return true;
     }
 
+    private static void ApplyBooking(ItineraryItem item, BookingWriteDto source)
+    {
+        var booking = source.BookingId is int id
+            ? item.Bookings.FirstOrDefault(x => x.BookingId == id)
+            : item.Bookings.OrderBy(x => x.BookingId).FirstOrDefault();
+        if (booking is null)
+        {
+            booking = new Booking { BookingNumber = "", Provider = "", Status = "", BookingDate = DateTime.UtcNow };
+            item.Bookings.Add(booking);
+        }
+
+        booking.BookingNumber = source.BookingNumber.Trim();
+        booking.Provider = source.Provider.Trim();
+        booking.Status = source.Status;
+        booking.Price = source.Price;
+        booking.Currency = source.Currency;
+        booking.ConfirmationDetails = source.ConfirmationDetails;
+        if (source.RemoveFile || source.FileContent is { Length: > 0 })
+        {
+            booking.FileName = source.RemoveFile ? null : source.FileName ?? "confirmation";
+            booking.FileContent = source.RemoveFile ? null : source.FileContent;
+        }
+    }
+
     private async Task<IReadOnlyList<ItineraryItemReadDto>> AddBookingsAsync(
         IReadOnlyList<StopData> stops, bool includeBookings, CancellationToken cancellationToken)
     {
         var itemIds = stops.Select(stop => stop.ItemId).ToArray();
         var bookings = !includeBookings || itemIds.Length == 0 ? [] : await db.Bookings.AsNoTracking()
             .Where(booking => itemIds.Contains(booking.ItemId))
-            .OrderBy(booking => booking.BookingNumber)
+            .OrderBy(booking => booking.BookingId)
             .Select(booking => new BookingConfirmation(
                 booking.ItemId, booking.BookingNumber, booking.Provider,
-                booking.Status, booking.Price, booking.ConfirmationDetails))
+                booking.Status, booking.Price, booking.ConfirmationDetails, booking.BookingId, booking.Currency, booking.BookingDate, booking.FileName))
             .ToListAsync(cancellationToken);
         var bookingsByItem = bookings.GroupBy(booking => booking.ItemId)
             .ToDictionary(group => group.Key,
@@ -176,13 +205,13 @@ public sealed class ItineraryItemService(KpzDbContext db, PlannerAccess access) 
         return stops.Select(stop => new ItineraryItemReadDto(
             stop.ItemId, stop.Type, stop.Title, stop.Description,
             stop.StartDateTime, stop.EndDateTime, stop.Address, stop.Latitude, stop.Longitude,
-            bookingsByItem.GetValueOrDefault(stop.ItemId, Array.Empty<BookingConfirmation>()))).ToList();
+            bookingsByItem.GetValueOrDefault(stop.ItemId, Array.Empty<BookingConfirmation>()), stop.Notes, stop.TransportMode, stop.ItineraryItemTypeId)).ToList();
     }
 
     private sealed record StopData(
         int ItemId, string Type, string Title, string? Description,
         DateTime StartDateTime, DateTime EndDateTime, string? Address,
-        decimal? Latitude, decimal? Longitude);
+        decimal? Latitude, decimal? Longitude, string? Notes, string? TransportMode, int ItineraryItemTypeId);
 }
 
 

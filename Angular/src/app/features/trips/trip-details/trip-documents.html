@@ -1,0 +1,155 @@
+<section class="surface workspace-panel">
+  <div class="section-heading">
+    <div>
+      <h2>Чекліст документів</h2>
+      <p class="muted">Стежте за готовністю та термінами дії.</p>
+    </div>
+    @if (docs.hasValue()) {
+      <button type="button" (click)="start('new')" [disabled]="busy() || reading()">
+        ＋ Додати документ
+      </button>
+    }
+  </div>
+  @if (feedback()) {
+    <p class="notice" role="status">{{ feedback() }}</p>
+  }
+  @if (!editing() && !removing() && !readiness()) {
+    @for (error of errors(); track $index) {
+      <p class="notice notice--error" role="alert">{{ error }}</p>
+    }
+  }
+
+  @if (editing(); as current) {
+    <app-action-dialog
+      [title]="current === 'new' ? 'Додавання документа' : 'Редагування документа'"
+      [busy]="busy() || reading()"
+      [errors]="errors()"
+      (dismissed)="editing.set(null)"
+    >
+      <form class="workspace-form" [formGroup]="form" (ngSubmit)="save()">
+        <div class="form-pair">
+          <label>Назва <input formControlName="name" required maxlength="200" autofocus /></label>
+          <label>Категорія <input formControlName="category" required maxlength="50" /></label>
+        </div>
+        <label>Дійсний до <input type="date" formControlName="expiresOn" /></label>
+        <label>Файл до 5 МБ <input #file type="file" (change)="attach(file)" /></label>
+        @if (current !== 'new' && current.fileName) {
+          <label class="check-control"
+            ><input type="checkbox" formControlName="removeFile" /> Прибрати файл
+            {{ current.fileName }}</label
+          >
+        }
+        <label class="check-control"
+          ><input type="checkbox" formControlName="required" /> Обов’язковий документ</label
+        >
+        <label class="check-control"
+          ><input type="checkbox" formControlName="ready" /> Документ готовий</label
+        >
+        @if (form.touched && form.invalid) {
+          <p role="alert">Заповніть назву й категорію документа.</p>
+        }
+        <div class="actions">
+          <button [disabled]="busy() || reading()">Зберегти</button>
+          <button
+            type="button"
+            class="button--secondary"
+            [disabled]="busy() || reading()"
+            (click)="editing.set(null)"
+          >
+            Скасувати
+          </button>
+        </div>
+      </form>
+    </app-action-dialog>
+  }
+
+  @if (docs.isLoading()) {
+    <p class="notice" role="status">Завантаження документів…</p>
+  } @else if (docs.error()) {
+    <p class="notice notice--error" role="alert">
+      Не вдалося відкрити документи. Перевірте доступ до поїздки.
+    </p>
+    <button type="button" class="button--secondary" (click)="docs.reload()">
+      Спробувати ще раз
+    </button>
+  } @else if (docs.hasValue()) {
+    <ul class="workspace-list">
+      @for (doc of docs.value(); track doc.id) {
+        <li>
+          <strong>{{ doc.name }}</strong>
+          <span>{{ doc.category }} · {{ doc.required ? 'Обов’язковий' : 'Додатковий' }}</span>
+          <span
+            class="travel-badge"
+            [attr.data-status]="expired(doc) ? 'cancelled' : doc.ready ? 'completed' : 'draft'"
+          >
+            {{ expired(doc) ? 'Термін минув' : doc.ready ? 'Готовий' : 'Потрібно підготувати' }}
+          </span>
+          @if (doc.expiresOn) {
+            <span>Дійсний до {{ doc.expiresOn | date: 'dd.MM.yyyy' }}</span>
+          }
+          <div class="actions">
+            <button
+              type="button"
+              class="button--secondary"
+              [disabled]="busy() || reading()"
+              (click)="errors.set([]); readiness.set(doc)"
+            >
+              {{ doc.ready ? 'Позначити як неготовий' : 'Позначити як готовий' }}
+            </button>
+            @if (doc.fileName) {
+              @if (canPreview(doc.fileName)) {
+                <button type="button" class="button--secondary" (click)="open(doc, true)">
+                  Переглянути
+                </button>
+              }
+              <button type="button" class="button--secondary" (click)="open(doc, false)">
+                Завантажити
+              </button>
+            }
+            <button
+              type="button"
+              class="button--secondary"
+              [disabled]="busy() || reading()"
+              (click)="start(doc)"
+            >
+              Редагувати
+            </button>
+            <button
+              type="button"
+              class="button--secondary"
+              [disabled]="busy() || reading()"
+              (click)="errors.set([]); removing.set(doc)"
+            >
+              Видалити
+            </button>
+          </div>
+        </li>
+      } @empty {
+        <li>Документів поки немає.</li>
+      }
+    </ul>
+  }
+  @if (removing(); as doc) {
+    <app-confirm-dialog
+      title="Видалення документа"
+      [message]="'Видалити документ «' + doc.name + '»?'"
+      confirmLabel="Видалити"
+      [danger]="true"
+      [busy]="busy()"
+      [errors]="errors()"
+      (confirmed)="remove(doc)"
+      (dismissed)="removing.set(null)"
+    />
+  }
+  @if (readiness(); as doc) {
+    <app-confirm-dialog
+      title="Зміна готовності документа"
+      [message]="'Змінити готовність документа «' + doc.name + '»?'"
+      confirmLabel="Зберегти"
+      [busy]="busy()"
+      [errors]="errors()"
+      (confirmed)="toggle(doc)"
+      (dismissed)="readiness.set(null)"
+    />
+  }
+</section>

@@ -36,6 +36,19 @@ public sealed class RoutesController(RouteService routes, CommentService comment
         return CreatedAtAction(nameof(Get), new { id = route.RouteId }, route);
     }
 
+    /// <summary>Copies a visible route and its points to a private template owned by the caller.</summary>
+    [HttpPost("{id:int}/copy")]
+    [Authorize(Policy = AuthorizationPolicies.ReadRoutes)]
+    [Authorize(Policy = AuthorizationPolicies.ReadItinerary)]
+    [Authorize(Policy = AuthorizationPolicies.CreateRoutes)]
+    [ProducesResponseType<RouteReadDto>(StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<RouteReadDto>> Copy(int id, CancellationToken ct)
+    {
+        var route = await routes.CopyAsync(User, id, ct);
+        return route is null ? NotFound() : CreatedAtAction(nameof(Get), new { id = route.RouteId }, route);
+    }
+
     /// <summary>Updates route details and optionally replaces a template's points.</summary>
     [HttpPut("{id:int}"), Authorize(Policy = AuthorizationPolicies.ReadRoutes), Consumes("application/json")]
     [ProducesResponseType<RouteReadDto>(StatusCodes.Status200OK)]

@@ -1,0 +1,108 @@
+.list-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-block-end: 1.5rem;
+}
+.list-heading h1 {
+  font-size: clamp(2rem, 4vw, 3.25rem);
+  letter-spacing: -0.045em;
+  margin: 0.3rem 0 0.45rem;
+}
+.list-heading p {
+  margin: 0;
+}
+.filters {
+  display: grid;
+  align-items: end;
+  grid-template-columns: minmax(12rem, 2fr) repeat(3, minmax(8rem, 1fr)) auto;
+  gap: 0.8rem;
+  padding: 1rem;
+}
+.filters label {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.trip-rows {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: 1.1rem;
+}
+.trip-card {
+  overflow: hidden;
+}
+.card-image {
+  aspect-ratio: 2.05;
+  position: relative;
+  overflow: hidden;
+  background: #d7eee5;
+}
+.card-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.card-image .travel-badge {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+}
+.card-body {
+  display: grid;
+  gap: 0.55rem;
+  padding: 1.05rem;
+}
+.card-body h3 {
+  margin: 0;
+  font-size: 1.17rem;
+  letter-spacing: -0.025em;
+}
+.card-body h3 a {
+  text-decoration: none;
+  color: var(--color-text);
+}
+.card-body h3 a:hover {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+.card-date,
+.count {
+  font-size: 0.86rem;
+}
+.card-footer,
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--color-stone);
+  font-size: 0.82rem;
+}
+.card-footer {
+  min-height: 2.5rem;
+}
+.card-footer > a {
+  margin-inline-start: auto;
+}
+.card-actions .danger-link {
+  color: var(--color-danger);
+}
+@media (max-width: 76rem) {
+  .filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 32rem) {
+  .filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

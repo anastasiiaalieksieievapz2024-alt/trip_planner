@@ -1,12 +1,80 @@
-<header>
-  Trip Planner
-  @if (session.isAuthenticated$ | async) {
-    <button type="button" (click)="signOut()">Вийти</button>
-  }
-</header>
 @if (currentNavigation()) {
-  <p role="status">Завантаження сторінки…</p>
+  <p class="navigation-status notice" role="status">Завантаження сторінки…</p>
 }
-<main [attr.aria-busy]="currentNavigation() ? 'true' : null">
-  <router-outlet />
-</main>
+<div class="workspace" [class.guest]="!showSidebar()">
+  @if (showSidebar()) {
+    <a class="skip-link" href="#main-content" (click)="skipToMain($event, mainContent)">
+      До основного вмісту
+    </a>
+    <button
+      class="menu-button button--secondary"
+      type="button"
+      aria-haspopup="dialog"
+      [attr.aria-expanded]="sidebarOpen()"
+      (click)="sidebarOpen.set(true)"
+    >
+      Меню
+    </button>
+    <aside
+      class="sidebar"
+    >
+      <app-sidebar
+        [signedIn]="signedIn()"
+        (signOut)="signOut()"
+      />
+    </aside>
+  }
+  @if (showSidebar()) {
+    <header class="topbar">
+      <span class="topbar-name">Планувальник подорожей</span>
+      @if (signedIn()) {
+        <div class="topbar-actions">
+          <button
+            #profileButton
+            class="topbar-button"
+            type="button"
+            [attr.aria-controls]="profileOpen() ? 'topbar-profile' : null"
+            aria-label="Профіль"
+            [attr.aria-expanded]="profileOpen()"
+            (click)="profileOpen.set(!profileOpen())"
+            (keydown.escape)="closeProfile(profileButton)"
+          >
+            <span class="profile-avatar">{{ initials(user()?.name || 'Ви') }}</span>
+            <span class="topbar-label">Профіль</span>
+          </button>
+        </div>
+        @if (profileOpen()) {
+          <section id="topbar-profile" class="topbar-popover surface" aria-label="Профіль"
+            (keydown.escape)="closeProfile(profileButton)">
+            <strong>{{ user()?.name || 'Ваш профіль' }}</strong>
+            @if (user()?.email) {
+              <p class="muted">{{ user()?.email }}</p>
+            }
+            <button type="button" class="button--secondary" (click)="signOut()">Вийти</button>
+          </section>
+        }
+      }
+    </header>
+  }
+  <main
+    #mainContent
+    id="main-content"
+    tabindex="-1"
+    [attr.aria-busy]="currentNavigation() ? 'true' : null"
+  >
+    <router-outlet />
+  </main>
+  @if (!showSidebar()) {
+    <footer class="signature">Trip Planner</footer>
+  }
+</div>
+@if (showSidebar() && sidebarOpen()) {
+  <app-action-dialog title="Меню" (dismissed)="sidebarOpen.set(false)">
+    <app-sidebar
+      [autofocusBrand]="true"
+      [signedIn]="signedIn()"
+      (chosen)="sidebarOpen.set(false)"
+      (signOut)="sidebarOpen.set(false); signOut()"
+    />
+  </app-action-dialog>
+}

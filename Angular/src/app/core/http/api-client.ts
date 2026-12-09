@@ -14,6 +14,14 @@ export class ApiClient {
     return this.request<T>('GET', path);
   }
 
+  file(path: `/${string}`) {
+    const url = apiUrl(path);
+    return this.session.token().pipe(switchMap((token) => token
+      ? this.http.get(url, { responseType: 'blob', headers: { Authorization: `Bearer ${token}` } })
+      : throwError(() => new ApiRequestError(new HttpErrorResponse({ status: 401, url }))),
+    ));
+  }
+
   post<T>(path: `/${string}`, body: object) {
     return this.request<T>('POST', path, body);
   }

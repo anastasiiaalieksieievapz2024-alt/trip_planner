@@ -1,51 +1,174 @@
-<h2>Список поїздок</h2>
-<a routerLink="/trips/new">Створити поїздку</a>
+<div class="list-heading">
+  <div>
+    <h1>Мої подорожі</h1>
+    <p class="muted">Плануйте маршрути, бронювання та спільні пригоди.</p>
+  </div>
+  <div class="actions">
+    @if (canImport()) {
+      <button
+        class="button--secondary"
+        type="button"
+        [disabled]="importing()"
+        (click)="actionErrors.set([]); confirmingImport.set(true)"
+      >
+        {{ importing() ? 'Додаємо подорожі…' : 'Додати 10 демо-подорожей' }}
+      </button>
+    }
+    @if (canCreate()) {
+      <button type="button" (click)="editor.set('new')">＋ Створити поїздку</button>
+    }
+  </div>
+</div>
 
-<form role="search" aria-label="Пошук поїздок" (submit)="applyFilter($event)">
-  <label for="trip-destination-filter">Місце призначення</label>
-  <input
-    #destinationInput
-    id="trip-destination-filter"
-    type="search"
-    [value]="destinationDraft()"
-    (input)="destinationDraft.set(destinationInput.value)"
-  />
-  <button type="submit">Знайти</button>
-  @if (destinationDraft() || appliedDestination()) {
-    <button type="button" (click)="clearFilter()">Скинути</button>
-  }
+@if (message()) {
+  <p class="notice" role="status">{{ message() }}</p>
+}
+@if (confirmingImport()) {
+  <app-confirm-dialog title="Додавання демо-подорожей"
+    message="Додати до вашого акаунта відсутні демонстраційні подорожі?"
+    confirmLabel="Додати" [busy]="importing()" [errors]="actionErrors()"
+    (confirmed)="importDemo()" (dismissed)="confirmingImport.set(false)" />
+}
+@if (editor(); as current) {
+  <app-trip-form [mode]="current === 'new' ? 'create' : 'edit'"
+    [selectedTripId]="current === 'new' ? undefined : current" [embedded]="true"
+    (saved)="saveTrip($event)" (dismissed)="editor.set(null)" />
+}
+@if (removing(); as trip) {
+  <app-confirm-dialog title="Видалення поїздки"
+    [message]="'Видалити «' + trip.tripName + '» разом із маршрутом і документами?'"
+    confirmLabel="Видалити" [danger]="true" [busy]="deleting()" [errors]="actionErrors()"
+    (confirmed)="deleteTrip(trip)" (dismissed)="removing.set(null)" />
+}
+
+<form
+  class="filters surface"
+  role="search"
+  aria-label="Пошук поїздок"
+  (submit)="applyFilter($event)"
+>
+  <label for="trip-destination-filter"
+    >Місце призначення або назва
+    <input
+      #destinationInput
+      id="trip-destination-filter"
+      type="search"
+      placeholder="Наприклад, Рим"
+      [value]="destinationDraft()"
+      (input)="destinationDraft.set(destinationInput.value)"
+    />
+  </label>
+  <label
+    >Статус
+    <select #state [value]="filter().status" (change)="updateFilter('status', state.value)">
+      <option value="">Усі статуси</option>
+      @for (status of statuses; track status.id) {
+        <option [value]="status.id">{{ status.label }}</option>
+      }
+    </select>
+  </label>
+  <label
+    >Тип
+    <select #type [value]="filter().travelType" (change)="updateFilter('travelType', type.value)">
+      <option value="">Усі типи</option>
+      <option value="solo">Індивідуальні</option>
+      <option value="group">Групові</option>
+    </select>
+  </label>
+  <label
+    >Сортування
+    <select #sort [value]="filter().sort" (change)="updateFilter('sort', sort.value)">
+      <option value="">За датою початку</option>
+      <option value="startDate:desc">Спочатку найпізніші</option>
+      <option value="tripName:asc">За назвою</option>
+      <option value="destination:asc">За напрямком</option>
+    </select>
+  </label>
+  <div class="actions">
+    <button type="submit">Знайти</button>
+    @if (destinationDraft() || appliedDestination()) {
+      <button class="button--secondary" type="button" (click)="clearFilter()">Скинути</button>
+    }
+  </div>
 </form>
 
 @if (collection.isLoading()) {
-  <p role="status">Завантаження поїздок…</p>
+  <p class="notice" role="status">Завантаження поїздок…</p>
 } @else if (collection.error()) {
-  <p role="alert">Не вдалося завантажити список поїздок.</p>
-  <button type="button" (click)="collection.reload()">Спробувати ще раз</button>
+  <p class="notice notice--error" role="alert">Не вдалося завантажити список поїздок.</p>
+  <button class="button--secondary" type="button" (click)="collection.reload()">
+    Спробувати ще раз
+  </button>
 } @else if (collection.hasValue()) {
   @let data = collection.value();
   @if (data.items.length) {
-    <p role="status">Знайдено поїздок: {{ data.totalCount }}</p>
-    <ul>
+    <p class="muted count" role="status">Знайдено поїздок: {{ data.totalCount }}</p>
+    <ul class="trip-rows">
       @for (trip of data.items; track trip.tripId) {
-        <li>
-          <a [routerLink]="['/trips', trip.tripId]">{{ trip.tripName }}</a>
-          <span> · {{ trip.destination }} · {{ trip.category }}</span>
-          <span> · {{ trip.startDate | tripDateRange: trip.endDate }}</span>
+        @let state = statusLabel(trip.status);
+        <li class="surface trip-card">
+          <div class="card-image">
+            <img [src]="cover(trip.coverUrl)" alt="" loading="lazy" />
+            <span class="travel-badge" [attr.data-status]="state.id">{{ state.label }}</span>
+          </div>
+          <div class="card-body">
+            <span class="muted">⌖ {{ trip.destination }} · {{ categoryLabel(trip.category) }}</span>
+            <h3>
+              <a [routerLink]="['/trips', trip.tripId]">{{ trip.tripName }}</a>
+            </h3>
+            <span class="card-date">{{ trip.startDate | tripDateRange: trip.endDate }}</span>
+            <div class="card-footer">
+              @if (trip.memberNames?.length) {
+                <div class="avatars" aria-label="Учасники">
+                  @for (name of trip.memberNames?.slice(0, 5); track $index) {
+                    <span [title]="name" [attr.aria-label]="name">{{ initials(name) }}</span>
+                  }
+                  @if ((trip.memberNames?.length ?? 0) > 5) {
+                    <span>+{{ (trip.memberNames?.length ?? 0) - 5 }}</span>
+                  }
+                </div>
+              }
+              <a
+                [routerLink]="['/trips', trip.tripId]"
+                [attr.aria-label]="'Відкрити ' + trip.tripName"
+                >Відкрити →</a
+              >
+            </div>
+            @if (trip.canManage) {
+              <div class="card-actions">
+                <button type="button" class="button--secondary" (click)="editor.set(trip.tripId)">
+                  Редагувати
+                </button>
+                <button type="button" class="button--secondary danger-link"
+                  (click)="actionErrors.set([]); removing.set(trip)">Видалити</button>
+              </div>
+            }
+          </div>
         </li>
       }
     </ul>
   } @else if (appliedDestination()) {
-    <p role="status">Немає поїздок за місцем призначення «{{ appliedDestination() }}».</p>
+    <p class="notice" role="status">Немає поїздок за запитом «{{ appliedDestination() }}».</p>
   } @else {
-    <p role="status">Поїздок на цій сторінці немає.</p>
+    <p class="notice" role="status">Поїздок на цій сторінці немає.</p>
   }
   @if (page() > 1 || data.totalPages > 1) {
-    <nav aria-label="Сторінки списку поїздок">
-      <button type="button" [disabled]="page() <= 1" (click)="changePage(-1)">
+    <nav class="actions" aria-label="Сторінки списку поїздок">
+      <button
+        class="button--secondary"
+        type="button"
+        [disabled]="page() <= 1"
+        (click)="changePage(-1)"
+      >
         Попередня
       </button>
-      <span> Сторінка {{ page() }} </span>
-      <button type="button" [disabled]="page() >= data.totalPages" (click)="changePage(1)">
+      <span>Сторінка {{ page() }}</span>
+      <button
+        class="button--secondary"
+        type="button"
+        [disabled]="page() >= data.totalPages"
+        (click)="changePage(1)"
+      >
         Наступна
       </button>
     </nav>

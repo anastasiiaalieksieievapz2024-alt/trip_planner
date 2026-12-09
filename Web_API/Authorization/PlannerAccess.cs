@@ -48,7 +48,7 @@ public sealed class PlannerAccess(KpzDbContext db, IAuthorizationService authori
 
     public static IQueryable<Trip> VisibleTrips(IQueryable<Trip> trips, int? userId) =>
         trips.Where(trip => trip.IsPublic || trip.Members.Any(member => member.UserId == userId &&
-            (member.Role == TripMemberRoles.Participant || (member.Role == TripMemberRoles.Owner && member.UserId == trip.OwnerId))));
+            (member.Role == TripMemberRoles.Observer || member.Role == TripMemberRoles.Participant || (member.Role == TripMemberRoles.Owner && member.UserId == trip.OwnerId))));
 }
 
 public sealed class PlannerAccessDeniedException : Exception;

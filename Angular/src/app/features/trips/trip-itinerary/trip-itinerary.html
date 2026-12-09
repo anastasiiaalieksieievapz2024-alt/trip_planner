@@ -1,0 +1,327 @@
+<section class="itinerary" aria-labelledby="itinerary-heading">
+  <div class="section-heading">
+    <div>
+      <h2 id="itinerary-heading">
+        {{
+          mode() === 'bookings'
+            ? 'Бронювання'
+            : mode() === 'map'
+              ? 'Карта подорожі'
+              : 'Хронологічний маршрут'
+        }}
+      </h2>
+      @if (mode() === 'itinerary') {
+        <p class="muted">Події за днями та зупинки на карті.</p>
+      }
+    </div>
+    @if (canEdit()) {
+      <button type="button" [disabled]="pending()" (click)="editEvent('new')">
+        {{ mode() === 'bookings' ? '＋ Додати бронювання' : '＋ Додати подію' }}
+      </button>
+    } @else if (!accessRequested()) {
+      <button
+        class="button--secondary"
+        type="button"
+        [disabled]="checkingAccess()"
+        (click)="checkAccess()"
+      >
+        Перевірити доступ до редагування
+      </button>
+    } @else if (!checkingAccess()) {
+      <p role="status">Керування доступне власнику та учасникам поїздки.</p>
+    }
+  </div>
+  @if (editing()) {
+    <app-action-dialog
+      [title]="editorTitle()"
+      [busy]="pending()"
+      [errors]="errors()"
+      [wide]="true"
+      (dismissed)="editEvent(null)"
+    >
+      <app-stop-form
+        [initial]="initial()"
+        [bookingMode]="mode() === 'bookings'"
+        [pending]="pending()"
+        (saved)="save($event)"
+        (canceled)="editEvent(null)"
+      />
+    </app-action-dialog>
+  }
+  @if (removing(); as item) {
+    <app-confirm-dialog
+      title="Видалення події"
+      [message]="'Видалити подію «' + item.title + '» разом із її бронюваннями?'"
+      confirmLabel="Видалити"
+      [danger]="true"
+      [busy]="pending()"
+      [errors]="errors()"
+      (confirmed)="deleteStop(item)"
+      (dismissed)="removing.set(null)"
+    />
+  }
+  @if (removingBooking(); as booking) {
+    <app-confirm-dialog
+      title="Видалення бронювання"
+      [message]="'Видалити бронювання ' + booking.bookingNumber + '?'"
+      confirmLabel="Видалити"
+      [danger]="true"
+      [busy]="pending()"
+      [errors]="errors()"
+      (confirmed)="deleteBooking(booking)"
+      (dismissed)="removingBooking.set(null)"
+    />
+  }
+  @if (status()) {
+    <p class="notice" role="status">{{ status() }}</p>
+  }
+  @if (!editing() && !removing() && !removingBooking()) {
+    @for (error of errors(); track $index) {
+      <p class="notice notice--error" role="alert">{{ error }}</p>
+    }
+  }
+  @if (itinerary.isLoading()) {
+    <p class="notice" role="status">Завантаження подій…</p>
+  } @else if (itinerary.error()) {
+    <p class="notice notice--error" role="alert">Не вдалося завантажити події маршруту.</p>
+    <button class="button--secondary" type="button" (click)="itinerary.reload()">
+      Спробувати ще раз
+    </button>
+  } @else if (itinerary.hasValue()) {
+    @if (mode() === 'bookings') {
+      <div class="booking-grid">
+        @for (entry of bookings(); track entry.booking.bookingId ?? $index) {
+          @let booking = entry.booking;
+          <article class="surface workspace-panel booking-card">
+            <span
+              class="travel-badge"
+              [attr.data-status]="
+                booking.status.toLowerCase() === 'confirmed'
+                  ? 'completed'
+                  : booking.status.toLowerCase()
+              "
+              >{{ bookingLabel(booking.status) }}</span
+            >
+            <h3>{{ entry.item.title }}</h3>
+            <p>
+              {{ booking.provider }} · <strong>{{ booking.bookingNumber }}</strong>
+            </p>
+            <p>
+              {{ entry.item.startDateTime | date: 'dd.MM.yyyy, HH:mm' }} ·
+              {{ booking.price | number: '1.0-2' }} {{ booking.currency || '' }}
+            </p>
+            @if (booking.bookingDate) {
+              <p class="muted">Створено {{ booking.bookingDate | date: 'dd.MM.yyyy' }}</p>
+            }
+            @if (booking.confirmationDetails) {
+              <p>{{ booking.confirmationDetails }}</p>
+            }
+            <div class="actions">
+              @if (booking.fileName) {
+                @if (canPreview(booking.fileName)) {
+                  <button class="button--secondary" type="button" (click)="file(booking, true)">
+                    Переглянути файл
+                  </button>
+                }
+                <button class="button--secondary" type="button" (click)="file(booking, false)">
+                  Завантажити
+                </button>
+              }
+              @if (canEdit() && booking.bookingId) {
+                <button
+                  class="button--secondary"
+                  type="button"
+                  (click)="editBooking(entry.item, booking)"
+                >
+                  Редагувати
+                </button>
+                <button
+                  class="button--secondary"
+                  type="button"
+                  (click)="errors.set([]); removingBooking.set(booking)"
+                >
+                  Видалити
+                </button>
+              }
+            </div>
+          </article>
+        } @empty {
+          <p class="notice" role="status">
+            Доступних бронювань поки немає. Бронювання можна додати до події маршруту.
+          </p>
+        }
+      </div>
+    } @else {
+      @if (items().length) {
+        <div class="filters surface">
+          <label
+            >День
+            <select #dayField (change)="day.set(dayField.value)">
+              <option value="">Усі дні</option>
+              @for (value of days(); track value) {
+                <option [value]="value">{{ value | date: 'dd.MM.yyyy' }}</option>
+              }
+            </select>
+          </label>
+          <label
+            >Категорія
+            <select #categoryField (change)="category.set(categoryField.value)">
+              <option value="">Усі категорії</option>
+              @for (value of categories; track value.id) {
+                <option [value]="value.name">{{ value.label }}</option>
+              }
+            </select>
+          </label>
+          <label
+            >Пересування
+            <select #transportField (change)="transport.set(transportField.value)">
+              <option value="">Усі види</option>
+              @for (value of modes; track value.id) {
+                <option [value]="value.id">{{ value.label }}</option>
+              }
+            </select>
+          </label>
+        </div>
+        <div class="timeline-layout" [class.map-only]="mode() === 'map'">
+          @if (mode() === 'itinerary') {
+            <div>
+              @for (group of timeline(); track group.day) {
+                <section class="timeline-day">
+                  <h3>
+                    {{ group.day | date: 'dd.MM.yyyy' }} <span>День {{ group.number }}</span>
+                  </h3>
+                  <ol class="stop-list">
+                    @for (item of group.items; track item.itemId) {
+                      @let category = eventCategory(item.type);
+                      <li
+                        [class.selected]="selected() === item.itemId"
+                        [id]="'event-' + item.itemId"
+                      >
+                        <span
+                          class="event-icon"
+                          [attr.data-color]="category.color"
+                          aria-hidden="true"
+                          >{{ category.icon }}</span
+                        >
+                        <div class="event-content">
+                          <div class="event-meta">
+                            <time [attr.datetime]="item.startDateTime">{{
+                              item.startDateTime | date: 'HH:mm'
+                            }}</time>
+                            <span
+                              >– {{ item.endDateTime | date: 'HH:mm' }} ·
+                              {{ duration(item.startDateTime, item.endDateTime) }}</span
+                            >
+                          </div>
+                          <button
+                            class="event-title"
+                            type="button"
+                            [attr.aria-expanded]="expanded() === item.itemId"
+                            (click)="
+                              expanded() === item.itemId
+                                ? expanded.set(null)
+                                : selectOnMap(item.itemId)
+                            "
+                          >
+                            <strong>{{ item.title }}</strong>
+                          </button>
+                          <span class="event-meta"
+                            >{{ category.label }} · {{ item.address || 'Адресу не вказано' }}</span
+                          >
+                          @if (item.bookings?.[0]; as booking) {
+                            <span
+                              class="travel-badge"
+                              [attr.data-status]="
+                                booking.status.toLowerCase() === 'confirmed'
+                                  ? 'completed'
+                                  : booking.status.toLowerCase()
+                              "
+                              >{{ bookingLabel(booking.status) }}</span
+                            >
+                          }
+                          @if (!mappedIds().has(item.itemId)) {
+                            <small class="muted">Координати відсутні</small>
+                          }
+                          @if (expanded() === item.itemId) {
+                            <div class="event-details">
+                              @if (item.description) {
+                                <p>{{ item.description }}</p>
+                              }
+                              @if (item.notes) {
+                                <p>{{ item.notes }}</p>
+                              }
+                              @for (booking of item.bookings ?? []; track $index) {
+                                <p>
+                                  {{ booking.provider }} · {{ booking.bookingNumber }} ·
+                                  {{ booking.price | number: '1.0-2' }} {{ booking.currency || '' }}
+                                </p>
+                              }
+                              <div class="actions">
+                                @if (canEdit()) {
+                                  <button
+                                    class="button--secondary"
+                                    type="button"
+                                    [disabled]="pending()"
+                                    (click)="editEvent(item)"
+                                  >
+                                    Редагувати подію
+                                  </button>
+                                  <button
+                                    class="button--secondary"
+                                    type="button"
+                                    [disabled]="pending()"
+                                    (click)="errors.set([]); removing.set(item)"
+                                  >
+                                    Видалити подію
+                                  </button>
+                                }
+                                <button
+                                  class="button--secondary"
+                                  type="button"
+                                  [attr.aria-expanded]="commentItem() === item.itemId"
+                                  (click)="
+                                    commentItem.set(
+                                      commentItem() === item.itemId ? null : item.itemId
+                                    )
+                                  "
+                                >
+                                  Коментарі події
+                                </button>
+                              </div>
+                              @if (commentItem() === item.itemId) {
+                                <app-comments-panel
+                                  [path]="itemComments(item.itemId)"
+                                  [canModerate]="canManage()"
+                                />
+                              }
+                            </div>
+                          }
+                        </div>
+                      </li>
+                    }
+                  </ol>
+                </section>
+              } @empty {
+                <p class="notice" role="status">За цими фільтрами подій немає.</p>
+              }
+            </div>
+          }
+          <div class="map-column">
+            @if (stops().length) {
+              <app-trip-map
+                [stops]="stops()"
+                [selected]="selected()"
+                [coverUrl]="coverUrl()"
+                (stopSelected)="selectFromMap($event)"
+              />
+            } @else {
+              <p class="notice" role="status">Для вибраних подій координати відсутні.</p>
+            }
+          </div>
+        </div>
+      } @else {
+        <p class="notice" role="status">У поїздці ще немає подій.</p>
+      }
+    }
+  }
+</section>

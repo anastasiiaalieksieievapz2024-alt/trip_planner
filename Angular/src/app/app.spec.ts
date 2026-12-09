@@ -24,6 +24,30 @@ const category = { tripCategoryId: 1, name: trip.category };
 describe('App', () => {
   let token: string | null;
 
+  beforeAll(() => {
+    // jsdom doesn't implement native modal dialogs.
+    Object.defineProperties(HTMLDialogElement.prototype, {
+      showModal: {
+        configurable: true,
+        value(this: HTMLDialogElement) {
+          this.setAttribute('open', '');
+          this.querySelector<HTMLElement>('[autofocus], form input')?.focus();
+        },
+      },
+      close: {
+        configurable: true,
+        value(this: HTMLDialogElement) {
+          this.removeAttribute('open');
+        },
+      },
+    });
+  });
+
+  afterAll(() => {
+    Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
+    Reflect.deleteProperty(HTMLDialogElement.prototype, 'close');
+  });
+
   beforeEach(async () => {
     token = accessToken('read:trips', 'create:trips', 'read:routes');
     await TestBed.configureTestingModule({
@@ -36,12 +60,12 @@ describe('App', () => {
           useValue: {
             configured: false,
             isAuthenticated$: of(false),
+            user$: of(null),
             token: () => of(token),
           },
         },
       ],
-    })
-      .compileComponents();
+    }).compileComponents();
   });
 
   afterEach(() => TestBed.inject(HttpTestingController).verify());
@@ -52,11 +76,54 @@ describe('App', () => {
     expect(app).toBeTruthy();
   });
 
-  it('should open the trips page from the root URL', async () => {
+  it('opens the home page with two trip actions and left navigation', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     const router = TestBed.inject(Router);
     await router.navigateByUrl('/');
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    expect(router.url).toBe('/home');
+    expect(page.querySelector('main h1')?.textContent).toBe('Головна');
+    expect(
+      Array.from(page.querySelectorAll('main a'), (link) => link.getAttribute('href')),
+    ).toEqual(['/trips']);
+    buttonByText(page, 'Створити подорож').click();
+    fixture.detectChanges();
+    expect(page.querySelector('dialog[open]')?.getAttribute('aria-label')).toBe('Нова поїздка');
+    expect(router.url).toBe('/home');
+    const http = TestBed.inject(HttpTestingController);
+    (await vi.waitFor(() => http.expectOne('/api/trips/categories'))).flush([category]);
+    (await vi.waitFor(() => http.expectOne('/api/routes'))).flush([]);
+    page.querySelector('dialog')?.dispatchEvent(new Event('cancel', { cancelable: true }));
+    fixture.detectChanges();
+    expect(page.querySelector('dialog')).toBeNull();
+    http.expectNone({ method: 'POST', url: '/api/trips' });
+    expect(page.querySelector('aside nav')?.textContent).toContain('Маршрути');
+    expect(page.querySelector('.topbar')).toBeTruthy();
+  });
+
+  it('shows only sign-in and its signature when a guest opens the root URL', async () => {
+    token = null;
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/');
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    expect(router.url).toBe('/sign-in?returnTo=%2Fhome');
+    expect(page.querySelector('main h1')?.textContent).toBe('Вхід до Trip Planner');
+    expect(page.querySelector('footer')?.textContent?.trim()).toBe('Trip Planner');
+    expect(page.querySelector('aside, header, nav, .menu-button')).toBeNull();
+  });
+
+  it('opens the trips page and loads its next page', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/trips');
     fixture.detectChanges();
     const http = TestBed.inject(HttpTestingController);
     const request = await vi.waitFor(() => http.expectOne('/api/trips?page=1'));
@@ -66,13 +133,14 @@ describe('App', () => {
 
     const compiled = fixture.nativeElement as HTMLElement;
     expect(router.url).toBe('/trips');
-    expect(compiled.querySelector('main h1')?.textContent).toBe('Поїздки');
-    expect(compiled.querySelector('app-trip-list h2')?.textContent).toBe('Список поїздок');
-    expect(compiled.querySelector('app-trip-list a')?.getAttribute('href')).toBe('/trips/new');
+    expect(compiled.querySelector('main h1')?.textContent).toBe('Мої подорожі');
+    expect(buttonByText(compiled, '＋ Створити поїздку')).toBeTruthy();
     expect(compiled.querySelector('app-trip-list li a')?.getAttribute('href')).toBe('/trips/12');
     expect(compiled.querySelector('app-trip-list li')?.textContent).toContain(trip.category);
 
-    const nextPage = compiled.querySelector<HTMLButtonElement>('app-trip-list nav button:last-child');
+    const nextPage = compiled.querySelector<HTMLButtonElement>(
+      'app-trip-list nav button:last-child',
+    );
     nextPage?.click();
     fixture.detectChanges();
     const secondPage = await vi.waitFor(() => http.expectOne('/api/trips?page=2'));
@@ -110,7 +178,9 @@ describe('App', () => {
     retried.flush({ items: [], totalCount: 0, totalPages: 0 });
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(list.querySelector('[role="status"]')?.textContent).toContain('Поїздок на цій сторінці немає.');
+    expect(list.querySelector('[role="status"]')?.textContent).toContain(
+      'Поїздок на цій сторінці немає.',
+    );
     expect(list.querySelector('[role="alert"]')).toBeNull();
 
     const form = list.querySelector<HTMLFormElement>('form[role="search"]')!;
@@ -120,7 +190,7 @@ describe('App', () => {
     submit(form);
     fixture.detectChanges();
     const search = await vi.waitFor(() =>
-      http.expectOne((request) => request.url.startsWith('/api/trips?page=1&destination=')),
+      http.expectOne((request) => request.url.startsWith('/api/trips?page=1&search=')),
     );
     search.flush({ items: [trip], totalCount: 1, totalPages: 1 });
     await fixture.whenStable();
@@ -168,7 +238,7 @@ describe('App', () => {
     const filtered = await vi.waitFor(() =>
       http.expectOne((request) => {
         const url = new URL(request.url, 'http://localhost');
-        return url.pathname === '/api/trips' && url.searchParams.get('destination') === destination;
+        return url.pathname === '/api/trips' && url.searchParams.get('search') === destination;
       }),
     );
     expect(new URL(filtered.request.url, 'http://localhost').searchParams.get('page')).toBe('1');
@@ -203,7 +273,7 @@ describe('App', () => {
       fixture.detectChanges();
 
       const main = (fixture.nativeElement as HTMLElement).querySelector('main');
-      expect(main?.querySelector('h1')?.textContent).toBe(heading);
+      expect(main?.querySelector('h1, dialog h2')?.textContent).toBe(heading);
       if (description) {
         expect(main?.textContent).toContain(description);
       }
@@ -272,11 +342,11 @@ describe('App', () => {
 
     const main = page.querySelector('main');
     expect(main?.hasAttribute('aria-busy')).toBe(false);
-    expect(main?.querySelector('app-page-heading h1')?.textContent).toBe('Деталі поїздки');
+    expect(main?.querySelector('.trip-hero h1')?.textContent).toBe(trip.tripName);
     expect(main?.textContent).toContain('Подорож до Львова');
     expect(main?.textContent).toContain('28.11.2026 – 30.11.2026');
     expect(main?.textContent).toContain(trip.category);
-    expect(main?.querySelector('a')?.getAttribute('href')).toBe('/trips/12/edit');
+    expect(buttonByText(page, 'Редагувати поїздку')).toBeTruthy();
   });
 
   it('displays the not-found state when the details request returns 404', async () => {
@@ -293,22 +363,259 @@ describe('App', () => {
     expect(main?.textContent).toContain('Поїздку не знайдено або вона вам недоступна.');
   });
 
+  it('edits a trip in a dialog over the list and refreshes the list after saving', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const router = TestBed.inject(Router);
+    const http = TestBed.inject(HttpTestingController);
+    await router.navigateByUrl('/trips');
+    (await vi.waitFor(() => http.expectOne('/api/trips?page=1')))
+      .flush({ items: [trip], totalCount: 1, totalPages: 1 });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    buttonByText(page, 'Редагувати').click();
+    fixture.detectChanges();
+    (await vi.waitFor(() => http.expectOne('/api/trips/12'))).flush(trip);
+    (await vi.waitFor(() => http.expectOne('/api/trips/categories'))).flush([category]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const form = page.querySelector<HTMLFormElement>('dialog[open] form')!;
+    const updated = { ...trip, tripName: 'Оновлена поїздка зі списку' };
+    setField(form, 'tripName', updated.tripName);
+    submit(form);
+    (await vi.waitFor(() => http.expectOne({ method: 'PUT', url: '/api/trips/12' }))).flush(updated);
+    (await vi.waitFor(() => http.expectOne('/api/trips?page=1')))
+      .flush({ items: [updated], totalCount: 1, totalPages: 1 });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(router.url).toBe('/trips');
+    expect(page.querySelector('dialog')).toBeNull();
+    expect(page.textContent).toContain(updated.tripName);
+  });
+
+  it('loads every itinerary page when the map is opened and keeps stops without coordinates', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    const navigation = TestBed.inject(Router).navigateByUrl('/trips/12');
+    (await vi.waitFor(() => http.expectOne('/api/trips/12'))).flush(trip);
+    await navigation;
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    const toggle = page.querySelector<HTMLButtonElement>('#trip-tab-itinerary')!;
+    const overview = page.querySelector<HTMLButtonElement>('#trip-tab-overview')!;
+    const endpoint = '/api/trips/12/itinerary';
+    http.expectNone((request) => request.url.startsWith(endpoint));
+    overview.focus();
+    overview.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(toggle);
+    expect(overview.getAttribute('aria-selected')).toBe('true');
+    expect(toggle.tabIndex).toBe(0);
+    http.expectNone((request) => request.url.startsWith(endpoint));
+    toggle.click();
+    fixture.detectChanges();
+
+    const item = {
+      type: 'Активність',
+      startDateTime: '2026-11-30T10:00:00',
+      endDateTime: '2026-11-30T11:00:00',
+      address: null,
+      latitude: null,
+      longitude: null,
+    };
+    const first = await vi.waitFor(() =>
+      http.expectOne(`${endpoint}?page=1&pageSize=100&sortBy=startDateTime`),
+    );
+    first.flush({ page: 1, totalPages: 2, items: [{ ...item, itemId: 1, title: 'Музей' }] });
+    const second = await vi.waitFor(() =>
+      http.expectOne(`${endpoint}?page=2&pageSize=100&sortBy=startDateTime`),
+    );
+    second.flush({ page: 2, totalPages: 2, items: [{ ...item, itemId: 2, title: 'Готель' }] });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const route = page.querySelector('#trip-itinerary-panel')!;
+    expect(toggle.getAttribute('aria-selected')).toBe('true');
+    expect(page.querySelector('[role="tabpanel"]')?.getAttribute('aria-labelledby')).toBe(toggle.id);
+    expect(Array.from(route.querySelectorAll('li strong'), (stop) => stop.textContent)).toEqual([
+      'Музей',
+      'Готель',
+    ]);
+    expect(route.textContent).toContain('Координати відсутні');
+    expect(route.querySelector('app-trip-map')).toBeNull();
+  });
+
+  it('shows trip members and adds a participant by email', async () => {
+    const { fixture, page, http } = await openTripDetails();
+    const owner = { userId: 5, fullName: 'Власник', email: 'owner@example.test', role: 'Owner' };
+    const member = {
+      userId: 9,
+      fullName: 'Новий учасник',
+      email: 'member@example.test',
+      role: 'Participant',
+    };
+    buttonByText(page, 'Учасники').click();
+    fixture.detectChanges();
+    const url = '/api/trips/12/members?page=1&pageSize=100';
+    (await vi.waitFor(() => http.expectOne(url))).flush({ items: [owner], page: 1, totalPages: 1 });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(page.querySelector('app-members-panel')?.textContent).toContain(owner.email);
+
+    expect(page.querySelector('app-members-panel form')).toBeNull();
+    buttonByText(page, 'Додати учасника').click();
+    fixture.detectChanges();
+    const form = page.querySelector<HTMLFormElement>('app-members-panel dialog[open] form')!;
+    const field = form.querySelector<HTMLInputElement>('input')!;
+    field.value = member.email;
+    field.dispatchEvent(new Event('input'));
+    submit(form);
+    const add = await vi.waitFor(() =>
+      http.expectOne({ method: 'POST', url: '/api/trips/12/members' }),
+    );
+    expect(add.request.body).toEqual({ email: member.email, role: 'Participant' });
+    add.flush(member);
+    fixture.detectChanges();
+    (await vi.waitFor(() => http.expectOne(url))).flush({
+      items: [owner, member],
+      page: 1,
+      totalPages: 1,
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(page.querySelector('app-members-panel')?.textContent).toContain(member.fullName);
+  });
+
+  it('loads trip comments and posts through the trip comments endpoint', async () => {
+    token = accessToken('read:trips', 'read:comments', 'create:comments');
+    const { fixture, page, http } = await openTripDetails();
+    buttonByText(page, 'Коментарі').click();
+    fixture.detectChanges();
+    (await vi.waitFor(() => http.expectOne('/api/test/protected'))).flush({ plannerUserId: 5 });
+    const url = '/api/trips/12/comments';
+    (await vi.waitFor(() => http.expectOne(url))).flush([]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(page.querySelector('app-comments-panel')?.textContent).toContain(
+      'Коментарів поки немає.',
+    );
+
+    expect(page.querySelector('app-comments-panel form')).toBeNull();
+    buttonByText(page, 'Додати коментар').click();
+    fixture.detectChanges();
+    const form = page.querySelector<HTMLFormElement>('app-comments-panel dialog[open] form')!;
+    const textarea = form.querySelector('textarea')!;
+    textarea.value = 'Зустріч біля вокзалу';
+    textarea.dispatchEvent(new Event('input'));
+    submit(form);
+    const request = await vi.waitFor(() => http.expectOne({ method: 'POST', url }));
+    expect(request.request.body).toEqual({ content: textarea.value });
+    const comment = {
+      commentId: 'trip-1',
+      userId: 5,
+      author: 'Власник',
+      content: textarea.value,
+      createdAt: '2026-11-30T09:00:00Z',
+    };
+    request.flush(comment);
+    fixture.detectChanges();
+    (await vi.waitFor(() => http.expectOne(url))).flush([comment]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(page.querySelector('app-comments-panel')?.textContent).toContain(comment.content);
+  });
+
+  it('uses the route sharing endpoint and displays a client link', async () => {
+    token = accessToken('read:routes', 'share:routes');
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    await TestBed.inject(Router).navigateByUrl('/routes/7');
+    fixture.detectChanges();
+    (await vi.waitFor(() => http.expectOne('/api/routes/7'))).flush({
+      routeId: 7,
+      ownerId: 5,
+      name: 'Маршрут Львовом',
+      description: null,
+      isShared: true,
+      tripId: null,
+      points: [],
+    });
+    (await vi.waitFor(() => http.expectOne('/api/test/protected'))).flush({ plannerUserId: 5 });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const page = fixture.nativeElement as HTMLElement;
+    buttonByText(page, 'Поширити маршрут').click();
+    const share = await vi.waitFor(() =>
+      http.expectOne({ method: 'POST', url: '/api/routes/7/share' }),
+    );
+    expect(share.request.body).toEqual({});
+    share.flush({ routeId: 7, isShared: true, url: '/api/routes/7' });
+    fixture.detectChanges();
+    expect(page.querySelector<HTMLInputElement>('main input[type="url"]')?.value).toMatch(
+      /\/routes\/7$/,
+    );
+  });
+
+  it('opens a private editable template when copying another owner’s route', async () => {
+    token = accessToken('read:routes', 'read:itinerary', 'create:routes');
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const router = TestBed.inject(Router);
+    const http = TestBed.inject(HttpTestingController);
+    const shared = {
+      routeId: 7, ownerId: 2, tripId: null, name: 'Львів пішки',
+      description: null, isShared: true, points: [],
+    };
+    await router.navigateByUrl('/routes/7');
+    (await vi.waitFor(() => http.expectOne('/api/routes/7'))).flush(shared);
+    (await vi.waitFor(() => http.expectOne('/api/test/protected'))).flush({ plannerUserId: 5 });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    buttonByText(page, 'Редагувати у своїй копії').click();
+    fixture.detectChanges();
+    http.expectNone({ method: 'POST', url: '/api/routes/7/copy' });
+    buttonByText(page.querySelector('dialog[open]') as HTMLElement, 'Створити копію').click();
+    const copy = { ...shared, routeId: 9, ownerId: 5, isShared: false };
+    (await vi.waitFor(() => http.expectOne({ method: 'POST', url: '/api/routes/7/copy' }))).flush(copy);
+    (await vi.waitFor(() => http.expectOne('/api/routes/9'))).flush(copy);
+    (await vi.waitFor(() => http.expectOne('/api/test/protected'))).flush({ plannerUserId: 5 });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(router.url).toBe('/routes/9');
+    expect(page.textContent).toContain('Створено твій приватний шаблон');
+    expect(buttonByText(page, 'Додати точку')).toBeTruthy();
+  });
+
   it('creates a trip from the form with the selected category and route template', async () => {
     const { fixture, http, router, page, form } = await openCreateForm();
-    expect(page.querySelector('app-page-heading h1')?.textContent).toBe('Нова поїздка');
-    expect(form.ownerDocument.activeElement).toBe(form.querySelector('[formControlName="tripName"]'));
+    expect(page.querySelector('dialog[open] h2')?.textContent).toBe('Нова поїздка');
+    expect(form.ownerDocument.activeElement).toBe(
+      form.querySelector('[formControlName="tripName"]'),
+    );
     expect(form.textContent).toContain('Шаблон подорожі');
     expect(form.textContent).not.toContain('Копія маршруту');
     fillCreateForm(form);
     submit(form);
 
-    const create = await vi.waitFor(() =>
-      http.expectOne({ method: 'POST', url: '/api/trips' }),
-    );
+    const create = await vi.waitFor(() => http.expectOne({ method: 'POST', url: '/api/trips' }));
     fixture.detectChanges();
     expect(form.getAttribute('aria-busy')).toBe('true');
     expect(page.querySelector('main [role="status"]')?.textContent).toContain('Збереження поїздки');
-    expect(create.request.body).toMatchObject({ tripCategoryId: 1, routeId: 4, tripName: trip.tripName });
+    expect(create.request.body).toMatchObject({
+      tripCategoryId: 1,
+      routeId: 4,
+      tripName: trip.tripName,
+    });
     expect(create.request.headers.get('Authorization')).toBe(`Bearer ${token}`);
     create.flush(trip, { status: 201, statusText: 'Created' });
     (await vi.waitFor(() => http.expectOne('/api/trips/12'))).flush(trip);
@@ -323,8 +630,10 @@ describe('App', () => {
     fixture.detectChanges();
 
     expect(form.querySelector('#trip-name-error')?.textContent).toContain('Обов’язкове поле.');
-    expect(form.querySelector('#trip-category-error')?.textContent).toContain('Виберіть категорію.');
-    expect(form.querySelector('#trip-route-error')?.textContent).toContain('Виберіть шаблон маршруту.');
+    expect(form.querySelector('#trip-category-error')?.textContent).toContain(
+      'Виберіть категорію.',
+    );
+    expect(form.querySelector('[formControlName="routeId"]')?.textContent).toContain('Порожній маршрут');
 
     fillCreateForm(form);
     setField(form, 'tripName', '   ');
@@ -344,17 +653,23 @@ describe('App', () => {
     fillCreateForm(form);
     submit(form);
     const request = await vi.waitFor(() => http.expectOne({ method: 'POST', url: '/api/trips' }));
-    expect(request.request.body).toMatchObject({ startDate: trip.startDate, endDate: trip.endDate });
+    expect(request.request.body).toMatchObject({
+      startDate: trip.startDate,
+      endDate: trip.endDate,
+    });
     request.flush('Route points must fit within the trip dates.', {
       status: 400,
       statusText: 'Bad Request',
     });
     fixture.detectChanges();
 
-    expect(page.querySelector('[aria-labelledby="server-validation-heading"]')?.textContent)
-      .toContain('Route points must fit within the trip dates.');
+    expect(
+      page.querySelector('[aria-labelledby="server-validation-heading"]')?.textContent,
+    ).toContain('Route points must fit within the trip dates.');
     expect(router.url).toBe('/trips/new');
-    expect(form.querySelector<HTMLInputElement>('[formControlName="tripName"]')?.value).toBe(trip.tripName);
+    expect(form.querySelector<HTMLInputElement>('[formControlName="tripName"]')?.value).toBe(
+      trip.tripName,
+    );
     expect(form.querySelector('#trip-end-error')).toBeNull();
 
     setField(form, 'endDate', '2026-12-02');
@@ -381,15 +696,14 @@ describe('App', () => {
 
     const page = fixture.nativeElement as HTMLElement;
     const form = page.querySelector('form')!;
-    expect(page.querySelector('app-page-heading h1')?.textContent).toBe('Редагування поїздки');
-    expect(form.ownerDocument.activeElement).not.toBe(form.querySelector('[formControlName="tripName"]'));
-    expect(form.querySelector<HTMLInputElement>('[formControlName="tripName"]')?.value).toBe(trip.tripName);
+    expect(page.querySelector('dialog[open] h2')?.textContent).toBe('Редагування поїздки');
+    expect(form.querySelector<HTMLInputElement>('[formControlName="tripName"]')?.value).toBe(
+      trip.tripName,
+    );
     setField(form, 'tripName', 'Оновлена поїздка');
     form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 
-    const update = await vi.waitFor(() =>
-      http.expectOne({ method: 'PUT', url: '/api/trips/12' }),
-    );
+    const update = await vi.waitFor(() => http.expectOne({ method: 'PUT', url: '/api/trips/12' }));
     expect(update.request.body).toMatchObject({
       tripName: 'Оновлена поїздка',
       tripCategoryId: 1,
@@ -415,19 +729,57 @@ describe('App', () => {
     fixture.detectChanges();
 
     const page = fixture.nativeElement as HTMLElement;
-    page.querySelector<HTMLButtonElement>('main button')!.click();
+    buttonByText(page, 'Видалити поїздку').click();
     fixture.detectChanges();
     http.expectNone({ method: 'DELETE', url: '/api/trips/12' });
-    expect(page.textContent).toContain('Підтвердити видалення');
-    page.querySelector<HTMLButtonElement>('main button')!.click();
+    let dialog = page.querySelector<HTMLDialogElement>('dialog[open]')!;
+    buttonByText(dialog, 'Скасувати').click();
+    fixture.detectChanges();
+    expect(page.querySelector('dialog')).toBeNull();
+    http.expectNone({ method: 'DELETE', url: '/api/trips/12' });
+
+    buttonByText(page, 'Видалити поїздку').click();
+    fixture.detectChanges();
+    dialog = page.querySelector<HTMLDialogElement>('dialog[open]')!;
+    buttonByText(dialog, 'Підтвердити видалення').click();
     const deletion = await vi.waitFor(() =>
       http.expectOne({ method: 'DELETE', url: '/api/trips/12' }),
     );
-    deletion.flush(null, { status: 204, statusText: 'No Content' });
     fixture.detectChanges();
+    dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
+    fixture.detectChanges();
+    expect(dialog.open).toBe(true);
+    deletion.flush(null, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+    expect(dialog.querySelector('[role="alert"]')).toBeTruthy();
+    buttonByText(dialog, 'Підтвердити видалення').click();
+    (await vi.waitFor(() => http.expectOne({ method: 'DELETE', url: '/api/trips/12' })))
+      .flush(null, { status: 204, statusText: 'No Content' });
+    fixture.detectChanges();
+    expect(page.querySelector('dialog')).toBeNull();
     expect(page.textContent).toContain('Поїздку видалено.');
   });
 });
+
+async function openTripDetails() {
+  const fixture = TestBed.createComponent(App);
+  fixture.detectChanges();
+  const http = TestBed.inject(HttpTestingController);
+  const navigation = TestBed.inject(Router).navigateByUrl('/trips/12');
+  (await vi.waitFor(() => http.expectOne('/api/trips/12'))).flush(trip);
+  await navigation;
+  fixture.detectChanges();
+  const page = fixture.nativeElement as HTMLElement;
+  return { fixture, page, http };
+}
+
+function buttonByText(root: HTMLElement, label: string) {
+  const button = Array.from(root.querySelectorAll('button')).find(
+    (element) => element.textContent?.trim() === label,
+  );
+  if (!button) throw new Error(`Button not found: ${label}`);
+  return button;
+}
 
 async function openCreateForm() {
   const fixture = TestBed.createComponent(App);

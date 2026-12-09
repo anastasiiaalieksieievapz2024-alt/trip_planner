@@ -1,0 +1,108 @@
+<section class="surface workspace-panel">
+  <h2>Учасники поїздки</h2>
+  @if (members.isLoading()) {
+    <p role="status">Завантаження учасників…</p>
+  } @else if (members.error()) {
+    <p class="notice notice--error" role="alert">Список учасників недоступний.</p>
+    <button class="button--secondary" type="button" (click)="members.reload()">
+      Спробувати ще раз
+    </button>
+  } @else if (members.hasValue()) {
+    <ul class="workspace-list">
+      @for (member of members.value(); track member.userId) {
+        <li>
+          <div class="actions">
+            <div class="avatars" aria-hidden="true">
+              <span>{{ initials(member.fullName) }}</span>
+            </div>
+            <strong>{{ member.fullName }}</strong>
+          </div>
+          <span
+            >{{ member.email }} ·
+            {{
+              member.role === 'Owner'
+                ? 'Власник'
+                : member.role === 'Observer'
+                  ? 'Лише перегляд'
+                  : 'Учасник · редагування маршруту'
+            }}</span
+          >
+          @if (canManage() && member.role !== 'Owner') {
+            <button
+              class="button--secondary"
+              type="button"
+              [disabled]="pending()"
+              (click)="edit(member)"
+            >
+              Змінити роль
+            </button>
+            <button
+              class="button--secondary"
+              type="button"
+              [disabled]="pending()"
+              (click)="errors.set([]); removing.set(member)"
+            >
+              Видалити учасника
+            </button>
+          }
+        </li>
+      } @empty {
+        <li>Учасників поки немає.</li>
+      }
+    </ul>
+  }
+  @if (canManage()) {
+    <button type="button" [disabled]="pending()" (click)="openInvite()">Додати учасника</button>
+    @if (removing(); as member) {
+      <app-confirm-dialog
+        title="Видалення учасника"
+        [message]="'Видалити зі списку ' + member.fullName + '?'"
+        confirmLabel="Видалити"
+        [danger]="true"
+        [busy]="pending()"
+        [errors]="errors()"
+        (confirmed)="remove(member)"
+        (dismissed)="removing.set(null)"
+      />
+    }
+    @if (inviting() || editing()) {
+      <app-action-dialog
+        [title]="editing() ? 'Зміна ролі учасника' : 'Додавання учасника'"
+        [busy]="pending()"
+        [errors]="errors()"
+        (dismissed)="inviting.set(false); editing.set(null)"
+      >
+        <form class="workspace-form" (submit)="save($event)">
+          @if (editing(); as member) {
+            <p>{{ member.fullName }} · {{ member.email }}</p>
+          } @else {
+            <label>
+              Електронна пошта зареєстрованого учасника
+              <input type="email" [formControl]="email" maxlength="254" required autofocus />
+            </label>
+            @if (email.touched && email.invalid) {
+              <p role="alert">Введіть коректну електронну адресу.</p>
+            }
+          }
+          <label>
+            Права учасника
+            <select [formControl]="role" [attr.autofocus]="editing() ? '' : null">
+              <option value="Participant">Перегляд і редагування маршруту</option>
+              <option value="Observer">Лише перегляд маршруту</option>
+            </select>
+          </label>
+          <div class="actions">
+            <button type="submit" [disabled]="pending() || editing()?.role === role.value">
+              {{ editing() ? 'Зберегти' : 'Додати учасника' }}
+            </button>
+            <button type="button" class="button--secondary" [disabled]="pending()"
+              (click)="inviting.set(false); editing.set(null)">Скасувати</button>
+          </div>
+        </form>
+      </app-action-dialog>
+    }
+  }
+  @if (message()) {
+    <p class="notice" role="status">{{ message() }}</p>
+  }
+</section>

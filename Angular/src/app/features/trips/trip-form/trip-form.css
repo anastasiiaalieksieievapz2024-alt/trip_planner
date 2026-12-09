@@ -1,0 +1,35 @@
+fieldset {
+  min-inline-size: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+legend {
+  padding: 0;
+  font: 700 1.1rem var(--font-heading);
+}
+label {
+  display: grid;
+  gap: 0.4rem;
+  font-weight: 600;
+}
+label:has(input[type='checkbox']) {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+}
+fieldset p[id$='-error'] {
+  margin-block: -0.55rem 0.9rem;
+  color: var(--color-rust);
+  font-size: 0.875rem;
+}
+[role='alert'] {
+  border-inline-start: 0.25rem solid var(--color-rust);
+  background: #efe0d4;
+  padding: 0.75rem 1rem;
+}
+[role='alert'] ul,
+ul[role='alert'] {
+  padding-inline-start: 1.75rem;
+}

@@ -1,0 +1,13 @@
+.route-landscape {
+  height: clamp(10rem, 24vw, 24rem);
+  margin: 0 0 1.5rem;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: var(--color-primary);
+}
+.route-landscape img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
