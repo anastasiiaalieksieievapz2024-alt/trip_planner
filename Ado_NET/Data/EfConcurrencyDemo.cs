@@ -47,7 +47,7 @@ public static class EfConcurrencyDemo
             await using var firstDb = new KpzDbContext(options);
             await using var secondDb = new KpzDbContext(options);
 
-            // Both contexts read the same rowversion before either one saves.
+            // Обидва контексти читають однаковий rowversion до першого збереження.
             var firstCopy = await firstDb.Trips.SingleAsync(
                 trip => trip.TripId == demoTripId, cancellationToken);
             var secondCopy = await secondDb.Trips.SingleAsync(
@@ -86,7 +86,7 @@ public static class EfConcurrencyDemo
         }
         finally
         {
-            // Remove only this run's temporary row, including when the demo is cancelled or fails.
+            // Видаляємо тимчасовий запис цього запуску навіть після скасування або помилки.
             await using var cleanupDb = new KpzDbContext(options);
             var demoTrip = await cleanupDb.Trips.FindAsync([demoTripId], cancellationToken);
             if (demoTrip is not null)

@@ -10,7 +10,7 @@ public sealed record ApiErrorResponse(int Status, string Error, string Message, 
 /// <summary>Успішна відповідь перевірки автентифікованого користувача.</summary>
 /// <param name="Message">Повідомлення про успішну автентифікацію.</param>
 /// <param name="UserId">Ідентифікатор користувача з access token.</param>
-/// <param name="PlannerUserId">Internal account ID linked to the token subject.</param>
+/// <param name="PlannerUserId">Внутрішній ідентифікатор облікового запису, зіставленого з твердженням sub токена.</param>
 public sealed record AuthenticatedUserResponse(string Message, string? UserId, int? PlannerUserId = null);
 
 /// <summary>Успішна відповідь перевірки дозволу на читання поїздок.</summary>

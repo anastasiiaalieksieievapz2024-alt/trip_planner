@@ -25,7 +25,7 @@ describe('App', () => {
   let token: string | null;
 
   beforeAll(() => {
-    // jsdom doesn't implement native modal dialogs.
+    // jsdom не підтримує нативні модальні діалоги.
     Object.defineProperties(HTMLDialogElement.prototype, {
       showModal: {
         configurable: true,

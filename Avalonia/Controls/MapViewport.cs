@@ -189,7 +189,7 @@ public sealed class MapViewport : Control
     {
         try
         {
-            // Schedule invalidation outside the current render pass, including cache hits.
+            // Перемальовуємо карту після поточного проходу рендерингу, навіть якщо тайл уже в кеші.
             await Task.Yield();
             var data = await MapTileSource.GetAsync(tile.Zoom, tile.X, tile.Y, cancellationToken);
             if (!cancellationToken.IsCancellationRequested && data is not null)

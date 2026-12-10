@@ -95,7 +95,7 @@ await db.Database.MigrateAsync();
 // Реалізація запитів і демонстраційного виводу: Data/EfLinqQueriesDemo.cs.
 // await EfLinqQueriesDemo.RunAsync(db, CancellationToken.None);
 
-// Пункт 10 — concurrency conflict: два DbContext оновлюють один запис із rowversion.
+// Пункт 10 — конфлікт конкурентного оновлення: два DbContext змінюють один запис із rowversion.
 // Реалізація сценарію: Data/EfConcurrencyDemo.cs; налаштування rowversion: Data/EntityConfigurations.cs.
 // await EfConcurrencyDemo.RunAsync(connectionString, CancellationToken.None);
 

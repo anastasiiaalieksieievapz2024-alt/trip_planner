@@ -1,17 +1,18 @@
-# See https://docs.github.com/get-started/getting-started-with-git/ignoring-files for more about ignoring files.
+# Документація про ігнорування файлів у Git
+# https://docs.github.com/get-started/getting-started-with-git/ignoring-files
 
-# Compiled output
+# Результати збірки
 /dist
 /tmp
 /out-tsc
 /bazel-out
 
-# Node
+# Залежності й журнали Node.js
 /node_modules
 npm-debug.log
 yarn-error.log
 
-# IDEs and editors
+# Середовища розробки та редактори
 .idea/
 .project
 .classpath
@@ -29,7 +30,7 @@ yarn-error.log
 !.vscode/mcp.json
 .history/*
 
-# Miscellaneous
+# Кеш, покриття тестами та інші службові файли
 /.angular/cache
 .sass-cache/
 /connect.lock
@@ -39,6 +40,6 @@ testem.log
 /typings
 __screenshots__/
 
-# System files
+# Службові файли операційної системи
 .DS_Store
 Thumbs.db

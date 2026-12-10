@@ -183,7 +183,7 @@ export class TripItinerary {
     if (this.checkingAccess()) return;
     this.accessRequested.set(true);
     this.checkingAccess.set(true);
-    // The members endpoint requires participation or ownership for this trip.
+    // Список учасників доступний учасникам і власнику цієї подорожі.
     this.api
       .members(this.tripId())
       .pipe(takeUntilDestroyed(this.destroyRef))

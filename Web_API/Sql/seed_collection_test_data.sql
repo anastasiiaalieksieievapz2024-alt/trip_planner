@@ -1,5 +1,5 @@
--- Idempotent sample data for the collection pagination/filter/sort requests.
--- Run against the local KpzDb database.
+-- Повторюване заповнення тестових даних для пагінації, фільтрації та сортування колекцій.
+-- Виконуйте в локальній базі KpzDb.
 SET XACT_ABORT ON;
 BEGIN TRANSACTION;
 
@@ -17,7 +17,7 @@ DECLARE @FlightTypeId int;
 IF @OwnerId IS NULL OR @ParticipantId IS NULL OR @OwnerId = @ParticipantId
     THROW 50010, 'Expected test users were not found in dbo.Users.', 1;
 
--- Create a dedicated fixture trip instead of changing an existing owner.
+-- Створюємо окрему тестову подорож, щоб зберегти власника наявної подорожі.
 IF NOT EXISTS (SELECT 1 FROM dbo.Trips WHERE TripName = N'Collection Primary Lviv' AND OwnerId = @OwnerId)
     INSERT dbo.Trips (OwnerId, TripCategoryId, TripName, Destination, StartDate, EndDate)
     VALUES (@OwnerId, 1, N'Collection Primary Lviv', @Lviv, '2026-10-01', '2026-10-07');
@@ -25,7 +25,7 @@ IF NOT EXISTS (SELECT 1 FROM dbo.Trips WHERE TripName = N'Collection Primary Lvi
 DECLARE @FixtureTripId int = (SELECT MIN(TripId) FROM dbo.Trips
     WHERE TripName = N'Collection Primary Lviv' AND OwnerId = @OwnerId);
 
--- Add two more Lviv trips so the pageSize=5 example has a second page.
+-- Додаємо ще дві подорожі до Львова, щоб запит із pageSize=5 мав другу сторінку.
 IF NOT EXISTS (SELECT 1 FROM dbo.Trips WHERE TripName = N'Collection Pagination Lviv A' AND OwnerId = @OwnerId)
     INSERT dbo.Trips (OwnerId, TripCategoryId, TripName, Destination, StartDate, EndDate, Description)
     VALUES (@OwnerId, 1, N'Collection Pagination Lviv A', @Lviv, '2026-12-20', '2026-12-24', N'Test data for collection pagination.');
@@ -41,7 +41,7 @@ SELECT @FlightTypeId = ItineraryItemTypeId
 FROM dbo.ItineraryItemTypes
 WHERE Name = N'Flight';
 
--- Six matching records make page 1 of size 5 report a next page.
+-- Шість відповідних записів гарантують наявність наступної сторінки за розміру 5.
 ;WITH NumberedStops AS
 (
     SELECT n FROM (VALUES (1), (2), (3), (4), (5), (6)) AS numbers(n)
@@ -86,10 +86,10 @@ WHERE NOT EXISTS (SELECT 1 FROM dbo.Routes r WHERE r.TripId = t.TripId);
 
 COMMIT TRANSACTION;
 
--- Use this ID as FIXTURE_TRIP_ID in the k6 load test.
+-- Передайте цей ідентифікатор як FIXTURE_TRIP_ID у тесті навантаження k6.
 SELECT @FixtureTripId AS FixtureTripId;
 
--- Show the records to verify after execution.
+-- Показуємо записи для перевірки після виконання.
 SELECT t.TripId, t.TripName, t.Destination, t.OwnerId, owner.Email AS OwnerEmail,
        participant.Email AS ParticipantEmail, tm.Role AS ParticipantRole
 FROM @TestTrips testTrip

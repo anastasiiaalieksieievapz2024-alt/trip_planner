@@ -1,4 +1,4 @@
 export const environment = {
-  // The Angular development server forwards this path using proxy.conf.json.
+  // Сервер розробки Angular пересилає ці запити через proxy.conf.json.
   apiBaseUrl: '/api',
 };

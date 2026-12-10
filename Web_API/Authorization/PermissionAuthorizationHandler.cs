@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 
 namespace Web_API.Authorization;
 
-/// <summary>Checks Auth0 permissions or OAuth scopes for a policy requirement.</summary>
+/// <summary>Перевіряє, чи дозволи Auth0 або області дії OAuth задовольняють вимогу політики.</summary>
 public sealed class PermissionAuthorizationHandler : AuthorizationHandler<PermissionRequirement>
 {
     protected override Task HandleRequirementAsync(

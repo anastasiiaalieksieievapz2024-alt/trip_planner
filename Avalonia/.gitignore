@@ -1,6 +1,6 @@
-# .NET build output
+# Результати збірки .NET
 bin/
 obj/
 
-# Local launch configuration
+# Локальні налаштування запуску
 /Properties/launchSettings.json

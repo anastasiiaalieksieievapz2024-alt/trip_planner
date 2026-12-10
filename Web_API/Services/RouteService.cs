@@ -83,7 +83,7 @@ public sealed class RouteService(KpzDbContext db, PlannerAccess access)
             if (!await ValidateAsync(request.Points, ct))
                 throw new ValidationException("Invalid route point dates, order or type.");
 
-            // Match by sequence so existing point IDs and their comments survive a replacement.
+            // Зіставляємо точки за порядковим номером, щоб зберегти їхні ідентифікатори й коментарі.
             var pointsBySequence = route.Points.ToDictionary(point => point.Sequence);
             var incomingSequences = request.Points.Select(point => point.Sequence).ToHashSet();
             var removed = route.Points.Where(point => !incomingSequences.Contains(point.Sequence)).ToList();

@@ -89,8 +89,8 @@ public sealed class SqlComplexQueries(string connectionString)
     }
 
     /// <summary>
-    /// Groups trips by category and destination and calculates trip count,
-    /// booking count, and total booked amount for the requested period.
+    /// Групує поїздки за категорією та напрямком і підраховує кількість поїздок,
+    /// кількість бронювань і їхню загальну вартість за вибраний період.
     /// </summary>
     public async Task<IReadOnlyList<TripBookingSummaryRow>> GetTripBookingSummaryAsync(
         DateOnly fromDate,

@@ -84,7 +84,7 @@ internal sealed class MapTileSource
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            // The current map can still use the tile when the disk cache is unavailable.
+            // Карта може показати отриманий тайл, навіть якщо кеш на диску недоступний.
         }
         finally
         {

@@ -110,7 +110,7 @@ internal sealed partial class TravelApi(HttpClient http, TravelSettings settings
 
     public bool Allows(string permission)
     {
-        // The API validates the bearer token. These claims only gate client-side editing.
+        // API перевіряє токен доступу. Клієнт читає його твердження для перевірки доступності дій.
         var segments = accessToken.Split('.');
         if (segments.Length != 3)
         {

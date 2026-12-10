@@ -91,7 +91,7 @@ internal sealed class WorkspaceDialog : IWorkspaceDialog
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
-                // The system viewer may still have the file open.
+                // Переглядач системи може ще утримувати файл відкритим.
             }
         }
     }

@@ -1,12 +1,24 @@
 # Trip Planner
 
-ASP.NET Core на .NET 10, SQL Server або LocalDB, EF Core і Auth0. Усі маршрути API, крім `GET /api/test/public`, вимагають автентифікації. У Development документація доступна без токена за `/scalar/v1` та `/openapi/v1.json`.
+Trip Planner — планувальник маршрутів і подорожей з вебклієнтом Angular і настільним клієнтом Avalonia. Обидва клієнти працюють зі спільним Web API на ASP.NET Core і .NET 10. Дані зберігаються в SQL Server або LocalDB через EF Core, а вхід виконується через Auth0. Усі маршрути API, крім `GET /api/test/public`, вимагають автентифікації. У середовищі Development документація доступна без токена за `/scalar/v1` та `/openapi/v1.json`.
 
 | Папка | Призначення |
 | --- | --- |
-| [Angular](Angular) | Вебінтерфейс для планування подорожей. |
+| [Angular](Angular/README.md) | Вебінтерфейс для планування подорожей. |
+| [Avalonia](Avalonia/README.md) | Настільний клієнт Windows для лабораторної №5. |
 | [Ado_NET](Ado_NET) | Модель БД, міграції EF Core, демонстрації ADO.NET та LINQ. |
 | [Web_API](Web_API) | API, запити Postman, інтеграційна перевірка та сценарій навантаження. |
+
+## Настільний інтерфейс Avalonia
+
+Клієнт підтримує перегляд і редагування маршрутів, точок і подорожей, роботу з картою, документами, бронюваннями, учасниками та коментарями. Доступні дії залежать від дозволів облікового запису й ролі в подорожі. На Windows проєкт перевірено з .NET SDK `10.0.405`. Для запуску підготуйте Web API та налаштуйте в Auth0 окремий клієнт типу Native з підтримкою потоку Device Code. Докладні кроки наведено в [README настільного клієнта](Avalonia/README.md).
+
+Виконуйте команди з кореня репозиторію. Для запуску клієнта задайте змінні середовища з його README. Тести ViewModel запускаються без Auth0 і Web API.
+
+```powershell
+dotnet run --project .\Avalonia\TripPlanner.Avalonia.csproj
+dotnet test .\Avalonia\Tests\TripPlanner.Avalonia.Tests.csproj -c Debug
+```
 
 ## Вебінтерфейс і демо-подорожі
 
@@ -98,7 +110,7 @@ VALUES (@FullName, @Email, @FullAuth0Subject, N'Auth0-managed');
 
 «Так» для ресурсу означає, що він видимий користувачеві. Динамічні дозволи надаються в межах конкретного членства. Для створення шаблону або подорожі потрібен відповідний дозвіл Auth0. Шаблон може редагувати або видаляти його власник.
 
-| Permission | Reader | Owner | Participant | Джерело |
+| Дозвіл | Reader | Owner | Participant | Джерело |
 | --- | --- | --- | --- | --- |
 | `read:routes` | Так | Так | Так | Auth0 і видимість |
 | `create:routes` | | Так | | Auth0 |
@@ -127,10 +139,12 @@ VALUES (@FullName, @Email, @FullAuth0Subject, N'Auth0-managed');
 
 | Ресурс | Запити |
 | --- | --- |
-| Маршрути | `GET, POST /api/routes`, `GET, PUT, DELETE /api/routes/{id}`, `POST /api/routes/{id}/share` |
+| Маршрути | `GET, POST /api/routes`, `GET, PUT, DELETE /api/routes/{id}`, `POST /api/routes/{id}/share`, `POST /api/routes/{id}/copy` |
 | Подорожі | `GET, POST /api/trips`, `GET, PUT, DELETE /api/trips/{tripId}` |
 | Точки подорожі | `GET, POST /api/trips/{tripId}/itinerary`, `GET, PUT, DELETE /api/trips/{tripId}/itinerary/{itemId}`. Шлях `/items` також підтримується. |
-| Учасники | `GET, POST /api/trips/{tripId}/members`, `DELETE /api/trips/{tripId}/members/{userId}` |
+| Учасники | `GET, POST /api/trips/{tripId}/members`, `PUT, DELETE /api/trips/{tripId}/members/{userId}` |
+| Документи | `GET, POST /api/trips/{tripId}/documents`, `PUT, DELETE /api/trips/{tripId}/documents/{id}`, `GET /api/trips/{tripId}/documents/{id}/file` |
+| Бронювання | Створюються або оновлюються разом із пунктом маршруту. Запити для завантаження файлу та видалення — `GET /api/trips/{tripId}/bookings/{id}/file`, `DELETE /api/trips/{tripId}/bookings/{id}`. |
 | Колекції коментарів | `GET, POST /api/trips/{tripId}/comments`, `/api/routes/{id}/comments`, `/api/trips/{tripId}/itinerary/{itemId}/comments`, `/api/routes/{id}/points/{pointId}/comments` |
 | Зміна і видалення коментарів | `PUT, DELETE /api/comments/{commentId}`. Для наявних клієнтів також доступний вкладений шлях коментаря до подорожі. |
 
@@ -151,11 +165,7 @@ VALUES (@FullName, @Email, @FullAuth0Subject, N'Auth0-managed');
 - Коментар приймає `{"content":"Зустрічаємося біля входу"}`. Для редагування й видалення передайте `commentId` з відповіді, наприклад `trip-7`, `route-7` або `item-7`.
 - Колекції подорожей, точок і учасників підтримують `page`, `pageSize`, `sortBy`, `sortOrder` і фільтри, доступні в Scalar. `404` приховує приватні ресурси від сторонніх облікових записів, а `403` означає, що операція заборонена.
 
-Щоб змінити доступний маршрут як власний, відкрийте його і виберіть
-**Редагувати у своїй копії**. API створює приватний шаблон із точками
-(`POST /api/routes/{id}/copy`). У шаблоні можна додавати, редагувати й
-видаляти точки. Точки маршруту поточної поїздки відкривають її спільний
-хронологічний маршрут, який зберігається в `ItineraryItems`.
+Щоб змінити доступний маршрут як власний, в Angular виберіть **Редагувати у своїй копії**. Вебклієнт викликає `POST /api/routes/{id}/copy`. В Avalonia виберіть **Додати до моїх маршрутів**. Настільний клієнт зберігає приватний маршрут із точками під окремою назвою. У власному шаблоні можна додавати, редагувати й видаляти точки. Спільний хронологічний маршрут подорожі зберігається в `ItineraryItems`.
 
 ## Postman і Scalar
 
@@ -199,3 +209,23 @@ k6 run .\Web_API\LoadTests\trip-planner-load.js
 ```
 
 Звіт за замовчуванням записується в `k6-summary.json`. Щоб змінити шлях, установіть `RESULT_FILE`.
+
+## Синхронізація з GitLab
+
+Віддалений репозиторій `origin` вказує на GitHub. Для ручної публікації тієї самої історії на GitLab один раз додайте окремий віддалений репозиторій.
+
+```powershell
+git remote add gitlab https://gitlab.com/nastia_alek/kpz-trip-planner.git
+```
+
+Перед публікацією підтягніть відомості про обидва віддалені репозиторії. Якщо поточна гілка — `main`, синхронізуйте її з GitHub через `git merge --ff-only origin/main`. Перевірте список локальних гілок і пробний результат відправлення.
+
+```powershell
+git fetch origin
+git fetch gitlab
+git branch -vv
+git push --dry-run gitlab --all
+git push --dry-run gitlab --tags
+```
+
+Якщо пробне відправлення успішне й у списку саме ті гілки, які треба опублікувати, виконайте `git push gitlab --all` і `git push gitlab --tags`. Параметр `--all` відправляє всі **локальні** гілки. Гілки, які існують лише як `origin/…`, публікуйте окремо за потреби. Якщо GitLab відхилив відправлення через розбіжність історії, спочатку перевірте відмінності між гілками.

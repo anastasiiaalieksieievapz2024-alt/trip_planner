@@ -166,7 +166,7 @@ internal sealed partial class TravelApi
             }
             catch (JsonException)
             {
-                // Some endpoints return plain status responses.
+                // Деякі кінцеві точки повертають код стану без структурованого опису помилки.
             }
         }
         throw new HttpRequestException(reason, null, response.StatusCode);

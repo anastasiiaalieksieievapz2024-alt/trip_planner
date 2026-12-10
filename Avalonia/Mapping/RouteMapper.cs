@@ -25,6 +25,7 @@ internal sealed partial class RouteMapper : IRouteMapper
 
     [MapProperty(nameof(RouteEditModel.Title), nameof(ApiRouteUpdate.Name))]
     [MapProperty(nameof(RouteEditModel.Notes), nameof(ApiRouteUpdate.Description))]
+    // Під час оновлення назви й опису API залишає точки без змін, якщо Points дорівнює null.
     [MapperIgnoreTarget(nameof(ApiRouteUpdate.Points))]
     public partial ApiRouteUpdate ToUpdate(RouteEditModel source);
 }

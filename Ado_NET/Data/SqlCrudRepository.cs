@@ -192,8 +192,8 @@ public sealed class SqlCrudRepository(string connectionString)
     }
 
     /// <summary>
-    /// Updates a trip only if expectedRowVersion still matches. Returns the new rowversion,
-    /// or null if the trip was deleted or changed by another writer.
+    /// Оновлює поїздку, якщо її поточний rowversion збігається з expectedRowVersion.
+    /// Повертає новий rowversion або null, якщо поїздку видалили чи змінили в іншій операції.
     /// </summary>
     public async Task<byte[]?> UpdateTripAsync(
         int tripId,

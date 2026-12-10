@@ -4,7 +4,7 @@ using Microsoft.OpenApi;
 
 namespace Web_API.Authorization;
 
-/// <summary>Adds the HTTP bearer scheme to the generated OpenAPI document.</summary>
+/// <summary>Додає схему HTTP Bearer до згенерованого документа OpenAPI.</summary>
 internal sealed class BearerSecuritySchemeTransformer : IOpenApiDocumentTransformer
 {
     public Task TransformAsync(
@@ -28,7 +28,7 @@ internal sealed class BearerSecuritySchemeTransformer : IOpenApiDocumentTransfor
     }
 }
 
-/// <summary>Marks protected operations as requiring bearer authentication in the API reference.</summary>
+/// <summary>Позначає в документації API операції, для яких потрібен токен Bearer.</summary>
 internal sealed class BearerOperationSecurityTransformer : IOpenApiOperationTransformer
 {
     public Task TransformAsync(

@@ -130,6 +130,7 @@ public partial class MainViewModel : ViewModelBase
             OpenActivationPage();
 
             var token = await auth.FinishAsync(activation, cancellationToken);
+            // Клієнт Web API створюється після отримання токена поточного користувача.
             var api = new TravelApi(_http, settings, token);
             var workspaceTask = api.LoadAsync(cancellationToken);
             var profileTask = auth.GetProfileAsync(token, cancellationToken);

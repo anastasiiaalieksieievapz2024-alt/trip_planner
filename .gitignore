@@ -9,26 +9,29 @@
 **/obj/
 **/out/
 
-# IDE
+# Середовища розробки
 .idea/
 
-# Logs
+# Журнали
 *.log
 
-# Test results
+# Результати тестів
 **/TestResults/
 k6-summary.json
 api-counters.csv
 
-# Publish
+# Результати публікації
 **/publish/
 
-# Environment variables
+# Змінні середовища
 .env
 .env.*
 !.env.example
 
-# OS files
+# Локальні матеріали для звіту
+/docs/diagrams/
+
+# Службові файли операційної системи
 .DS_Store
 Thumbs.db
 desktop.ini

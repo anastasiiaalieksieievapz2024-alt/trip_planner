@@ -19,6 +19,7 @@ internal static class WorkspaceComposition
             Timeout = TimeSpan.FromSeconds(20),
         });
         services.AddSingleton<TravelSession>();
+        // Обидві реєстрації повертають ту саму сесію, щоб команди працювали з поточним TravelApi.
         services.AddSingleton<IRouteService>(provider => provider.GetRequiredService<TravelSession>());
         services.AddSingleton<IRouteMapper, RouteMapper>();
         services.AddSingleton<IRoutePointDialog>(provider => new RoutePointDialog(provider.GetRequiredService<MainWindow>()));

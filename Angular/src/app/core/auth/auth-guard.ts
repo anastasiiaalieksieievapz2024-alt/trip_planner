@@ -31,7 +31,7 @@ export function permissionsFrom(token: string): Set<string> {
   }
 
   try {
-    // The API validates the signed token. These claims only inform client navigation.
+    // API перевіряє підпис токена. Клієнт використовує його твердження для навігації.
     const binary = atob(payload.replace(/-/g, '+').replace(/_/g, '/'));
     const json = new TextDecoder().decode(Uint8Array.from(binary, (char) => char.charCodeAt(0)));
     const claims: { permissions?: unknown; scope?: unknown } = JSON.parse(json);

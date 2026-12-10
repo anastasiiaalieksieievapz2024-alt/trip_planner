@@ -95,7 +95,7 @@ export async function getStreetRoutes(segments: MapSegment[], signal: AbortSigna
       routeCache.set(url, result);
       resolved[index] = result;
     } catch {
-      // Keep the estimated segment when a route is unavailable.
+      // Якщо маршрут недоступний, зберігаємо орієнтовну геометрію ділянки.
     }
   }
   return resolved;

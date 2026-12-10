@@ -66,7 +66,7 @@ internal static class JourneyMapRouting
             catch (Exception error) when (!cancellationToken.IsCancellationRequested
                 && error is HttpRequestException or JsonException or InvalidOperationException or OperationCanceledException)
             {
-                // Keep this segment's estimate and continue with the remaining legs.
+                // Зберігаємо орієнтовну геометрію цієї ділянки й продовжуємо розрахунок інших.
             }
         }
         cancellationToken.ThrowIfCancellationRequested();

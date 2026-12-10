@@ -88,6 +88,7 @@ public sealed class RoutePointCommandTests
         var edited = new RoutePoint("Змінена точка", "");
         var route = new TravelRoute("Маршрут", "", [oldPoint]) { Id = 7 };
         var saved = route with { Points = [edited] };
+        // Керуємо моментом завершення запиту, щоб перевірити IsBusy до відповіді сервісу.
         var response = new TaskCompletionSource<TravelRoute>(TaskCreationOptions.RunContinuationsAsynchronously);
         var service = new PointService(response.Task, Task.FromResult(saved));
         var viewModel = CreateViewModel(http, service, edited, route);

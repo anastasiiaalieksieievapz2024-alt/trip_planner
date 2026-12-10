@@ -35,7 +35,7 @@ const getParams = (endpoint, authenticated = true) => ({
 });
 
 export const options = {
-  // Development HTTPS uses a local certificate. Do not use this setting for production.
+  // Використовуйте цю опцію лише для локального HTTPS із сертифікатом розробки.
   insecureSkipTLSVerify: true,
   summaryTrendStats: ['avg', 'min', 'med', 'max', 'p(90)', 'p(95)', 'p(99)'],
   stages: [
@@ -92,7 +92,7 @@ function dateOnly(date) {
 }
 
 export default function () {
-  // Read-only endpoints use the configured fixture trip.
+  // Запити на читання використовують задану тестову подорож.
   const readRequests = [
     ['trips_list', 'GET', `${baseUrl}/api/trips?page=1&pageSize=5&destination=%D0%9B%D1%8C%D0%B2%D1%96%D0%B2&sortBy=startDate&sortOrder=asc`],
     ['trip_details', 'GET', `${baseUrl}/api/trips/${fixtureTripId}`],
@@ -116,7 +116,7 @@ export default function () {
     }
   });
 
-  // Exercise all write routes against a trip created by this iteration, then clean it up.
+  // Перевіряємо операції запису на подорожі цієї ітерації та видаляємо її після прогону.
   let templateId = null;
   let tripId = null;
   let itemId = null;

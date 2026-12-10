@@ -11,12 +11,12 @@ namespace Web_API.Controllers;
 [Produces("application/json")]
 public sealed class RoutesController(RouteService routes, CommentService comments) : ControllerBase
 {
-    /// <summary>Lists routes visible to the authenticated user.</summary>
+    /// <summary>Повертає список маршрутів, доступних автентифікованому користувачеві.</summary>
     [HttpGet, Authorize(Policy = AuthorizationPolicies.ReadRoutes)]
     [ProducesResponseType<IReadOnlyList<RouteReadDto>>(StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<RouteReadDto>>> List(CancellationToken ct) => Ok(await routes.ListAsync(User, ct));
 
-    /// <summary>Reads a visible template or trip route and its accessible points.</summary>
+    /// <summary>Повертає доступний шаблон або маршрут подорожі та видимі користувачеві точки.</summary>
     [HttpGet("{id:int}"), Authorize(Policy = AuthorizationPolicies.ReadRoutes)]
     [ProducesResponseType<RouteReadDto>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -26,7 +26,7 @@ public sealed class RoutesController(RouteService routes, CommentService comment
         return route is null ? NotFound() : Ok(route);
     }
 
-    /// <summary>Creates a route template and its ordered points.</summary>
+    /// <summary>Створює шаблон маршруту з упорядкованими точками.</summary>
     [HttpPost, Authorize(Policy = AuthorizationPolicies.CreateRoutes), Consumes("application/json")]
     [ProducesResponseType<RouteReadDto>(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -36,7 +36,7 @@ public sealed class RoutesController(RouteService routes, CommentService comment
         return CreatedAtAction(nameof(Get), new { id = route.RouteId }, route);
     }
 
-    /// <summary>Copies a visible route and its points to a private template owned by the caller.</summary>
+    /// <summary>Копіює доступний маршрут із точками у приватний шаблон поточного користувача.</summary>
     [HttpPost("{id:int}/copy")]
     [Authorize(Policy = AuthorizationPolicies.ReadRoutes)]
     [Authorize(Policy = AuthorizationPolicies.ReadItinerary)]
@@ -49,7 +49,7 @@ public sealed class RoutesController(RouteService routes, CommentService comment
         return route is null ? NotFound() : CreatedAtAction(nameof(Get), new { id = route.RouteId }, route);
     }
 
-    /// <summary>Updates route details and optionally replaces a template's points.</summary>
+    /// <summary>Оновлює відомості про маршрут і замінює точки шаблону, якщо їх передано в запиті.</summary>
     [HttpPut("{id:int}"), Authorize(Policy = AuthorizationPolicies.ReadRoutes), Consumes("application/json")]
     [ProducesResponseType<RouteReadDto>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -59,14 +59,14 @@ public sealed class RoutesController(RouteService routes, CommentService comment
         return route is null ? NotFound() : Ok(route);
     }
 
-    /// <summary>Deletes an owned route.</summary>
+    /// <summary>Видаляє маршрут, який належить поточному користувачеві.</summary>
     [HttpDelete("{id:int}"), Authorize(Policy = AuthorizationPolicies.ReadRoutes)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(int id, CancellationToken ct) =>
         await routes.DeleteAsync(User, id, ct) ? NoContent() : NotFound();
 
-    /// <summary>Returns a route link. A template owner may also change its visibility.</summary>
+    /// <summary>Повертає посилання на маршрут. Власник шаблону також може змінити його видимість.</summary>
     [HttpPost("{id:int}/share"), Authorize(Policy = AuthorizationPolicies.ShareRoutes), Consumes("application/json")]
     [ProducesResponseType<ShareRouteResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -97,7 +97,7 @@ public sealed class RoutesController(RouteService routes, CommentService comment
             CreatedAtAction(nameof(GetComments), new { id }, result);
     }
 
-    /// <summary>Lists comments on a point of a visible route template.</summary>
+    /// <summary>Повертає коментарі до точки доступного шаблону маршруту.</summary>
     [HttpGet("{id:int}/points/{pointId:int}/comments"), Authorize(Policy = AuthorizationPolicies.ReadComments)]
     [ProducesResponseType<IReadOnlyList<ItineraryItemCommentReadDto>>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -108,7 +108,7 @@ public sealed class RoutesController(RouteService routes, CommentService comment
         return result is null ? NotFound() : Ok(result);
     }
 
-    /// <summary>Adds a comment to a point of a visible route template.</summary>
+    /// <summary>Додає коментар до точки доступного шаблону маршруту.</summary>
     [HttpPost("{id:int}/points/{pointId:int}/comments"), Authorize(Policy = AuthorizationPolicies.CreateComments)]
     [ProducesResponseType<ItineraryItemCommentReadDto>(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

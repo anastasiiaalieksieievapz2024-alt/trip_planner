@@ -7,7 +7,7 @@ using TripPlanner.Avalonia.ViewModels;
 namespace TripPlanner.Avalonia;
 
 /// <summary>
-/// Given a view model, returns the corresponding view if possible.
+/// Знаходить представлення, яке відповідає моделі представлення.
 /// </summary>
 [RequiresUnreferencedCode(
     "Default implementation of ViewLocator involves reflection which may be trimmed away.",
