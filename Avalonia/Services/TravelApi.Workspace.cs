@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -16,6 +17,9 @@ internal sealed partial class TravelApi
 {
     public Task<ApiTripCategory[]> CategoriesAsync() => GetAsync<ApiTripCategory[]>("trips/categories", CancellationToken.None);
 
+    public Task<ApiRoute> ReadRouteAsync(int id, CancellationToken cancellationToken) =>
+        GetAsync<ApiRoute>($"routes/{id}", cancellationToken);
+
     public async Task<int> SaveTripAsync(int? id, ApiTripWrite trip) =>
         (await WriteAsync<ApiTrip>(id is null ? HttpMethod.Post : HttpMethod.Put,
             id is null ? "trips" : $"trips/{id}", trip)).TripId;
@@ -27,8 +31,36 @@ internal sealed partial class TravelApi
         (await WriteAsync<ApiRoute>(id is null ? HttpMethod.Post : HttpMethod.Put,
             id is null ? "routes" : $"routes/{id}", route)).RouteId;
 
-    public async Task<int> CopyRouteAsync(int id) =>
-        (await WriteAsync<ApiRoute>(HttpMethod.Post, $"routes/{id}/copy", new { })).RouteId;
+    public async Task<int> SaveToMyRoutesAsync(int sourceId)
+    {
+        if (!Allows("read:itinerary"))
+        {
+            throw new InvalidOperationException("Потрібен доступ до точок маршруту.");
+        }
+
+        var routes = await GetAsync<ApiRoute[]>("routes", CancellationToken.None);
+        var source = routes.FirstOrDefault(route => route.RouteId == sourceId)
+            ?? throw new InvalidOperationException("Маршрут більше не доступний. Оновіть список.");
+        var names = routes.Select(route => route.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var baseName = source.Name.Trim();
+        const int maxNameLength = 150;
+
+        for (var number = 1; ; number++)
+        {
+            var suffix = number == 1 ? " (мій)" : $" (мій {number})";
+            var length = Math.Min(baseName.Length, maxNameLength - suffix.Length);
+            if (length > 0 && char.IsHighSurrogate(baseName[length - 1]))
+            {
+                length--;
+            }
+
+            var name = baseName[..length].TrimEnd() + suffix;
+            if (!names.Contains(name))
+            {
+                return await SaveRouteAsync(null, new(name, source.Description, source.Points));
+            }
+        }
+    }
 
     public Task DeleteRouteAsync(int id) => ChangeAsync(HttpMethod.Delete, $"routes/{id}");
     public Task ShareRouteAsync(int id, bool isShared) =>

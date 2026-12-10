@@ -1,7 +1,8 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
-using TripPlanner.Avalonia.Services;
+using Microsoft.Extensions.DependencyInjection;
+using TripPlanner.Avalonia.Composition;
 using TripPlanner.Avalonia.ViewModels;
 using TripPlanner.Avalonia.Views;
 
@@ -18,11 +19,10 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            var window = new MainWindow();
-            window.DataContext = new MainViewModel(
-                new RoutesViewModel([], new RoutePointDialog(window)),
-                new TripsViewModel([]),
-                new WorkspaceDialog(window));
+            var services = WorkspaceComposition.Create();
+            var window = services.GetRequiredService<MainWindow>();
+            window.DataContext = services.GetRequiredService<MainViewModel>();
+            desktop.Exit += (_, _) => services.Dispose();
             desktop.MainWindow = window;
         }
 

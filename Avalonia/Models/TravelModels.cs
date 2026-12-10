@@ -32,6 +32,7 @@ public sealed record TravelRoute(string Name, string Description, ObservableColl
     public int Id { get; init; }
     public int? TripId { get; init; }
     public bool OwnsRoute { get; init; }
+    public bool IsPersonalRoute => OwnsRoute && !IsShared && TripId is null;
     public bool CanEditDetails { get; init; }
     public bool IsShared { get; init; }
     public bool CanEditPoints { get; init; } = true;

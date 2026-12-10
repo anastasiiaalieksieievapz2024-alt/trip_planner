@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using TripPlanner.Avalonia.Mapping;
 using TripPlanner.Avalonia.Models;
 using TripPlanner.Avalonia.Services;
 
@@ -16,11 +17,15 @@ namespace TripPlanner.Avalonia.ViewModels;
 public partial class RoutesViewModel : ViewModelBase
 {
     private readonly IRoutePointDialog _dialog;
+    private readonly IRouteService _routeService;
+    private readonly IRouteMapper _mapper;
     private TravelApi? _api;
 
-    internal RoutesViewModel(IReadOnlyList<TravelRoute> routes, IRoutePointDialog dialog)
+    internal RoutesViewModel(IReadOnlyList<TravelRoute> routes, IRoutePointDialog dialog, IRouteService routeService, IRouteMapper mapper)
     {
         _dialog = dialog;
+        _routeService = routeService;
+        _mapper = mapper;
         SetRoutes(routes, null);
     }
 
@@ -32,11 +37,15 @@ public partial class RoutesViewModel : ViewModelBase
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AddPointCommand))]
     [NotifyCanExecuteChangedFor(nameof(EditPointCommand))]
+    [NotifyPropertyChangedFor(nameof(IsBusy))]
     public partial bool IsEditing { get; set; }
+
+    public bool IsBusy => IsEditing;
 
     internal void SetRoutes(IReadOnlyList<TravelRoute> routes, TravelApi? api)
     {
         var previous = ReferenceEquals(_api, api) ? SelectedRoute : null;
+        var previousPointId = SelectedPoint?.ApiData?.RoutePointId;
         if (IsRouteOpen && (previous is null || !routes.Any(route => route.Id == previous.Id)))
         {
             ShowRoutesList();
@@ -49,6 +58,10 @@ public partial class RoutesViewModel : ViewModelBase
         }
         SelectedRoute = Routes.FirstOrDefault(route => ReferenceEquals(route, previous)
             || route.Id > 0 && route.Id == previous?.Id) ?? Routes.FirstOrDefault();
+        if (previousPointId is > 0 && SelectedRoute is { Id: > 0 } selected && selected.Id == previous?.Id)
+        {
+            SelectedPoint = selected.Points.FirstOrDefault(point => point.ApiData?.RoutePointId == previousPointId);
+        }
         ErrorMessage = null;
         RebuildRouteActions();
     }
@@ -79,7 +92,7 @@ public partial class RoutesViewModel : ViewModelBase
     private Task AddPointAsync() => SavePointAsync(null);
 
     [RelayCommand(CanExecute = nameof(CanEditPoint))]
-    private Task EditPointAsync() => SavePointAsync(SelectedPoint);
+    private Task EditPointAsync() => SelectedPoint is { } point ? SavePointAsync(point) : Task.CompletedTask;
 
     private async Task SavePointAsync(RoutePoint? selected)
     {
@@ -100,7 +113,7 @@ public partial class RoutesViewModel : ViewModelBase
 
             if (api is not null)
             {
-                var saved = await api.SavePointAsync(route, selected, updated, CancellationToken.None);
+                var saved = await _routeService.SavePointAsync(route, selected, updated, CancellationToken.None);
                 ReplaceRoute(route, saved);
                 return;
             }
@@ -119,7 +132,7 @@ public partial class RoutesViewModel : ViewModelBase
         {
             if (ReferenceEquals(_api, api))
             {
-                ErrorMessage = error is InvalidOperationException ? error.Message
+                ErrorMessage = error is HttpRequestException { StatusCode: not null } or InvalidOperationException ? error.Message
                     : "Не вдалося зберегти точку. Перевірте з’єднання та права доступу.";
             }
         }

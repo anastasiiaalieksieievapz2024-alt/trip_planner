@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 namespace TripPlanner.Avalonia.ViewModels;
 
@@ -52,6 +53,20 @@ public partial class EditorViewModel(string title, IReadOnlyList<EditorField> fi
     public string? Message { get; } = message;
     public bool CanSubmit => Fields.Count > 0 || Message is not null;
 
+    internal event Action<bool>? CloseRequested;
+
+    [RelayCommand(CanExecute = nameof(CanSubmit))]
+    private void Submit()
+    {
+        if (Validate())
+        {
+            CloseRequested?.Invoke(true);
+        }
+    }
+
+    [RelayCommand]
+    private void Cancel() => CloseRequested?.Invoke(false);
+
     [ObservableProperty]
     public partial string? Error { get; set; }
 
@@ -73,7 +88,10 @@ public partial class EditorViewModel(string title, IReadOnlyList<EditorField> fi
     internal bool Validate()
     {
         var invalid = Fields.FirstOrDefault(field => field.Required && string.IsNullOrWhiteSpace(field.Read()));
-        Error = invalid is not null ? $"Заповніть поле «{invalid.Label}»." : validate?.Invoke(this);
+        var tooLong = Fields.FirstOrDefault(field => field.IsText && field.Read()?.Length > field.MaxLength);
+        Error = invalid is not null ? $"Заповніть поле «{invalid.Label}»."
+            : tooLong is not null ? $"Поле «{tooLong.Label}» має містити до {tooLong.MaxLength} символів."
+            : validate?.Invoke(this);
         return Error is null;
     }
 

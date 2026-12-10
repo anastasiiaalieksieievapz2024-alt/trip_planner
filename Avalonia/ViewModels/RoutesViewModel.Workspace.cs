@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using TripPlanner.Avalonia.Mapping;
 using TripPlanner.Avalonia.Models;
 using TripPlanner.Avalonia.Services;
 using static TripPlanner.Avalonia.ViewModels.EditorViewModel;
@@ -15,7 +16,7 @@ namespace TripPlanner.Avalonia.ViewModels;
 
 public partial class RoutesViewModel
 {
-    private WorkspaceDialog? _workspaceDialog;
+    private IWorkspaceDialog? _workspaceDialog;
     private Func<int?, int?, Task>? _reload;
     private Action<int>? _openTrip;
 
@@ -57,7 +58,7 @@ public partial class RoutesViewModel
         RouteTab = 0;
     }
 
-    internal void ConnectWorkspace(WorkspaceDialog dialog, Func<int?, int?, Task> reload, Action<int> openTrip)
+    internal void ConnectWorkspace(IWorkspaceDialog dialog, Func<int?, int?, Task> reload, Action<int> openTrip)
     {
         _workspaceDialog = dialog;
         _reload = reload;
@@ -101,7 +102,7 @@ public partial class RoutesViewModel
     {
         CreateRouteCommand.NotifyCanExecuteChanged();
         EditRouteCommand.NotifyCanExecuteChanged();
-        CopyRouteCommand.NotifyCanExecuteChanged();
+        SaveToMyRoutesCommand.NotifyCanExecuteChanged();
         DeleteRouteCommand.NotifyCanExecuteChanged();
         ShareRouteCommand.NotifyCanExecuteChanged();
         CopyRouteLinkCommand.NotifyCanExecuteChanged();
@@ -112,7 +113,7 @@ public partial class RoutesViewModel
     private bool MayCreateRoute() => !IsEditing && _api is { AccountId: not null } api && api.Allows("create:routes");
     private bool MayEditRoute() => !IsEditing && _api is not null && SelectedRoute is { CanEditDetails: true };
     private bool MayDeleteRoute() => !IsEditing && _api is not null && SelectedRoute is { OwnsRoute: true };
-    private bool MayCopyRoute() => MayCreateRoute() && SelectedRoute is not null && _api!.Allows("read:itinerary");
+    private bool MaySaveToMyRoutes() => MayCreateRoute() && SelectedRoute is not null && _api!.Allows("read:itinerary");
     private bool MayShareRoute() => MayDeleteRoute() && SelectedRoute is { TripId: null } && _api!.Allows("share:routes");
     private bool MayCopyLink() => !IsEditing && _api is not null && SelectedRoute is not null;
     private bool MayDeletePoint() => CanEditPoint() && _workspaceDialog is not null;
@@ -133,43 +134,47 @@ public partial class RoutesViewModel
     [RelayCommand(CanExecute = nameof(MayEditRoute))]
     private Task EditRouteAsync() => EditRouteAsync(SelectedRoute);
 
-    private Task EditRouteAsync(TravelRoute? route) => RunRouteActionAsync(async (api, dialog) =>
+    private Task EditRouteAsync(TravelRoute? route) => RunRouteActionAsync(async (service, dialog) =>
     {
+        var details = route is null ? null : _mapper.ToEditor(await service.ReadAsync(route.Id, CancellationToken.None));
         var editor = new EditorViewModel(route is null ? "Створити маршрут" : "Редагувати маршрут",
-            [Input("name", "Назва", route?.Name, true, 150), Input("description", "Опис", route?.Description, max: 2000)]);
+            [Input("name", "Назва", details?.Title, true, 150), Input("description", "Опис", details?.Notes, max: 2000)]);
         if (await dialog.EditAsync(editor))
         {
-            var id = await api.SaveRouteAsync(route?.Id, new(editor.Text("name"), editor.Optional("description")));
+            var request = _mapper.ToUpdate(new RouteEditModel(editor.Text("name"), editor.Optional("description")));
+            var id = await service.SaveAsync(route?.Id, request);
             await _reload!(id, null);
         }
     });
 
-    [RelayCommand(CanExecute = nameof(MayCopyRoute))]
-    private Task CopyRouteAsync() => RunRouteActionAsync(async (api, dialog) =>
+    [RelayCommand(CanExecute = nameof(MaySaveToMyRoutes))]
+    private Task SaveToMyRoutesAsync() => RunRouteActionAsync(async (service, dialog) =>
     {
-        if (SelectedRoute is { } route && await dialog.ConfirmAsync("Скопіювати маршрут?", route.Name))
+        if (SelectedRoute is { } route && await dialog.ConfirmAsync("Додати до моїх маршрутів?",
+            $"«{route.Name}» буде збережено як окремий приватний маршрут, який можна редагувати."))
         {
-            await _reload!(await api.CopyRouteAsync(route.Id), null);
+            await _reload!(await service.SaveToMyRoutesAsync(route.Id), null);
+            Notice = "Маршрут додано до твоїх. Тепер його можна редагувати.";
         }
     });
 
     [RelayCommand(CanExecute = nameof(MayDeleteRoute))]
-    private Task DeleteRouteAsync() => RunRouteActionAsync(async (api, dialog) =>
+    private Task DeleteRouteAsync() => RunRouteActionAsync(async (service, dialog) =>
     {
         if (SelectedRoute is { } route && await dialog.ConfirmAsync("Видалити маршрут?", route.Name))
         {
-            await api.DeleteRouteAsync(route.Id);
+            await service.DeleteAsync(route.Id);
             await _reload!(null, null);
         }
     });
 
     [RelayCommand(CanExecute = nameof(MayShareRoute))]
-    private Task ShareRouteAsync() => RunRouteActionAsync(async (api, dialog) =>
+    private Task ShareRouteAsync() => RunRouteActionAsync(async (service, dialog) =>
     {
         if (SelectedRoute is { } route && await dialog.ConfirmAsync("Змінити видимість маршруту?",
             route.IsShared ? "Маршрут стане приватним." : "Маршрут стане доступним іншим користувачам планувальника."))
         {
-            await api.ShareRouteAsync(route.Id, !route.IsShared);
+            await service.ShareAsync(route.Id, !route.IsShared);
             await _reload!(route.Id, null);
         }
     });
@@ -185,12 +190,12 @@ public partial class RoutesViewModel
     });
 
     [RelayCommand(CanExecute = nameof(MayDeletePoint))]
-    private Task DeletePointAsync() => RunRouteActionAsync(async (api, dialog) =>
+    private Task DeletePointAsync() => RunRouteActionAsync(async (service, dialog) =>
     {
         if (SelectedRoute is { } route && SelectedPoint is { } point
             && await dialog.ConfirmAsync("Видалити точку?", point.Name))
         {
-            var saved = await api.SavePointAsync(route, point, null, CancellationToken.None);
+            var saved = await service.SavePointAsync(route, point, null, CancellationToken.None);
             ReplaceRoute(route, saved);
         }
     });
@@ -209,9 +214,9 @@ public partial class RoutesViewModel
         }
     }
 
-    private async Task RunRouteActionAsync(Func<TravelApi, WorkspaceDialog, Task> action)
+    private async Task RunRouteActionAsync(Func<IRouteService, IWorkspaceDialog, Task> action)
     {
-        if (_api is not { } api || _workspaceDialog is not { } dialog || IsEditing)
+        if (_api is null || _workspaceDialog is not { } dialog || IsEditing)
         {
             return;
         }
@@ -220,7 +225,7 @@ public partial class RoutesViewModel
         Notice = null;
         try
         {
-            await action(api, dialog);
+            await action(_routeService, dialog);
         }
         catch (Exception error) when (error is HttpRequestException or JsonException or InvalidOperationException or OperationCanceledException or IOException)
         {

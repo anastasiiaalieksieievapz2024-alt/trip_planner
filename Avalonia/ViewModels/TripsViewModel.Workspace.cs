@@ -16,7 +16,7 @@ namespace TripPlanner.Avalonia.ViewModels;
 public partial class TripsViewModel
 {
     private const int PageSize = 10;
-    private WorkspaceDialog? _workspaceDialog;
+    private IWorkspaceDialog? _workspaceDialog;
     private Func<int?, int?, Task>? _reload;
     private Func<IEnumerable<TravelRoute>>? _routes;
     private Action<int>? _openRoute;
@@ -145,7 +145,7 @@ public partial class TripsViewModel
     public bool HasComments => Comments is not null;
     public bool HasEventComments => EventComments is not null;
 
-    internal void ConnectWorkspace(WorkspaceDialog dialog, Func<int?, int?, Task> reload,
+    internal void ConnectWorkspace(IWorkspaceDialog dialog, Func<int?, int?, Task> reload,
         Func<IEnumerable<TravelRoute>> routes, Action<int> openRoute)
     {
         _workspaceDialog = dialog;
@@ -510,7 +510,7 @@ public partial class TripsViewModel
         }
     }
 
-    private async Task RunWorkspaceActionAsync(Func<TravelApi, WorkspaceDialog, Task> action)
+    private async Task RunWorkspaceActionAsync(Func<TravelApi, IWorkspaceDialog, Task> action)
     {
         if (_api is not { } api || _workspaceDialog is not { } dialog || WorkspaceBusy)
         {

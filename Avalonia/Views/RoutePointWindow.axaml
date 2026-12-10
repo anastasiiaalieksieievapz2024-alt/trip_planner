@@ -19,14 +19,17 @@
                         <DataTemplate x:DataType="vm:EditorChoice"><TextBlock Text="{Binding Label}" /></DataTemplate>
                     </ComboBox.ItemTemplate>
                 </ComboBox>
+                <TextBlock Classes="error" Text="{Binding CategoryError}" />
             </StackPanel>
             <StackPanel Spacing="4">
                 <Label Content="Назва точки" Target="{Binding #PointName}" />
                 <TextBox x:Name="PointName" Classes="form-field" Text="{Binding Name, Mode=TwoWay}" MaxLength="200" />
+                <TextBlock Classes="error" Text="{Binding NameError}" />
             </StackPanel>
             <StackPanel Spacing="4">
                 <Label Content="Адреса" Target="{Binding #PointAddress}" />
                 <TextBox x:Name="PointAddress" Classes="form-field" Text="{Binding Address, Mode=TwoWay}" MaxLength="400" />
+                <TextBlock Classes="error" Text="{Binding AddressError}" />
             </StackPanel>
             <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
                 <StackPanel Spacing="4">
@@ -54,9 +57,10 @@
             <TextBlock Classes="error" Text="{Binding DateError}" />
             <TextBox Classes="form-field" PlaceholderText="Опис" AcceptsReturn="True" TextWrapping="Wrap"
                      Text="{Binding Description, Mode=TwoWay}" MaxLength="2000" />
+            <TextBlock Classes="error" Text="{Binding DescriptionError}" />
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-                <Button Classes="secondary" Content="Скасувати" IsCancel="True" Click="Cancel" />
-                <Button Classes="primary" Content="Зберегти" IsDefault="True" IsEnabled="{Binding CanSave}" Click="Save" />
+                <Button Classes="secondary" Content="Скасувати" IsCancel="True" Command="{Binding CancelCommand}" />
+                <Button Classes="primary" Content="Зберегти" IsDefault="True" Command="{Binding SaveCommand}" />
             </StackPanel>
         </StackPanel>
         </ScrollViewer>

@@ -23,7 +23,7 @@ public partial class WorkspaceCollectionViewModel : ViewModelBase
     private Func<WorkspaceRow, Task>? _file;
     private Func<WorkspaceRow, Task>? _open;
     private Func<WorkspaceRow, Task>? _extra;
-    private WorkspaceDialog? _dialog;
+    private IWorkspaceDialog? _dialog;
 
     public WorkspaceCollectionViewModel(string title) => Title = title;
 
@@ -63,7 +63,7 @@ public partial class WorkspaceCollectionViewModel : ViewModelBase
     public bool ShowExtra => _extra is not null;
     public string? ExtraLabel { get; private init; }
 
-    internal static WorkspaceCollectionViewModel Create(string title, WorkspaceDialog dialog,
+    internal static WorkspaceCollectionViewModel Create(string title, IWorkspaceDialog dialog,
         Func<Task<IReadOnlyList<WorkspaceRow>>> load, bool allowAdd = false,
         Func<WorkspaceRow?, Task<bool>>? edit = null, Func<WorkspaceRow, Task>? delete = null,
         Func<WorkspaceRow, Task>? file = null, string? description = null, Func<WorkspaceRow, Task>? open = null,

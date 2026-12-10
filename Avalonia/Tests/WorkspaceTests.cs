@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Threading.Tasks;
+using TripPlanner.Avalonia.Mapping;
 using TripPlanner.Avalonia.Models;
 using TripPlanner.Avalonia.Services;
 using TripPlanner.Avalonia.ViewModels;
@@ -32,7 +33,7 @@ public sealed class WorkspaceTests
     {
         var data = new DemoTravelData();
         var updated = new RoutePoint("Нова назва", "Нова адреса");
-        var routes = new RoutesViewModel(data.Routes, new PointDialog(updated));
+        var routes = new RoutesViewModel(data.Routes, new PointDialog(updated), new TravelSession(), new RouteMapper());
         var route = data.Routes[0];
         var first = route.Points[0];
         routes.SelectedPoint = route.Points[1];
@@ -50,7 +51,7 @@ public sealed class WorkspaceTests
     {
         var data = new DemoTravelData();
         var original = data.Routes[0].Points.ToArray();
-        var routes = new RoutesViewModel(data.Routes, new PointDialog(null));
+        var routes = new RoutesViewModel(data.Routes, new PointDialog(null), new TravelSession(), new RouteMapper());
         routes.SelectedPoint = original[0];
 
         await routes.EditPointCommand.ExecuteAsync(null);
@@ -77,7 +78,7 @@ public sealed class WorkspaceTests
     public void SwitchingRouteClearsTheSelectedPoint()
     {
         var data = new DemoTravelData();
-        var routes = new RoutesViewModel(data.Routes, new PointDialog(null));
+        var routes = new RoutesViewModel(data.Routes, new PointDialog(null), new TravelSession(), new RouteMapper());
         routes.SelectedPoint = data.Routes[0].Points[0];
 
         routes.SelectedRoute = data.Routes[1];

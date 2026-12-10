@@ -15,19 +15,19 @@ namespace TripPlanner.Avalonia.ViewModels;
 
 public partial class MainViewModel : ViewModelBase
 {
-    private static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = false })
-    {
-        Timeout = TimeSpan.FromSeconds(20),
-    };
-    private TravelApi? _api;
-    private readonly WorkspaceDialog _dialog;
+    private readonly HttpClient _http;
+    private readonly TravelSession _session;
+    private readonly IWorkspaceDialog _dialog;
     private Uri? _activationUrl;
 
-    internal MainViewModel(RoutesViewModel routes, TripsViewModel trips, WorkspaceDialog dialog)
+    internal MainViewModel(RoutesViewModel routes, TripsViewModel trips, IWorkspaceDialog dialog,
+        TravelSession session, HttpClient http)
     {
         Routes = routes;
         Trips = trips;
         _dialog = dialog;
+        _session = session;
+        _http = http;
         Routes.ConnectWorkspace(dialog, ReloadAfterMutationAsync, OpenTrip);
         Trips.ConnectWorkspace(dialog, ReloadAfterMutationAsync, () => Routes.Routes, OpenRoute);
         Routes.PropertyChanged += (_, args) =>
@@ -123,14 +123,14 @@ public partial class MainViewModel : ViewModelBase
         try
         {
             var settings = TravelSettings.FromEnvironment();
-            var auth = new Auth0SignIn(Http, settings);
+            var auth = new Auth0SignIn(_http, settings);
             var activation = await auth.StartAsync(cancellationToken);
             _activationUrl = activation.VerificationUrl;
             ActivationCode = activation.UserCode;
             OpenActivationPage();
 
             var token = await auth.FinishAsync(activation, cancellationToken);
-            var api = new TravelApi(Http, settings, token);
+            var api = new TravelApi(_http, settings, token);
             var workspaceTask = api.LoadAsync(cancellationToken);
             var profileTask = auth.GetProfileAsync(token, cancellationToken);
             await Task.WhenAll(workspaceTask, profileTask);
@@ -143,7 +143,7 @@ public partial class MainViewModel : ViewModelBase
                 ProfileName = new[] { profile.Name, profile.Nickname, ProfileEmail }
                     .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value))?.Trim() ?? "Ваш профіль";
             }
-            _api = api;
+            _session.Api = api;
             Apply(workspace, api);
             IsSignedIn = true;
             ErrorMessage = null;
@@ -185,7 +185,7 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(CanSignOut))]
     private void SignOut()
     {
-        _api = null;
+        _session.Api = null;
         ProfileName = "Ваш профіль";
         ProfileEmail = null;
         _dialog.ClearPreviews();
@@ -197,7 +197,7 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(CanRefresh))]
     private async Task RefreshAsync(CancellationToken cancellationToken)
     {
-        if (_api is not { } api)
+        if (!CanRefresh() || _session.Api is not { } api)
         {
             return;
         }
@@ -225,12 +225,12 @@ public partial class MainViewModel : ViewModelBase
 
     private async Task ReloadAfterMutationAsync(int? routeId, int? tripId)
     {
-        if (_api is not { } api)
+        if (_session.Api is not { } api)
         {
             return;
         }
         var workspace = await api.LoadAsync(CancellationToken.None);
-        if (!ReferenceEquals(api, _api))
+        if (!ReferenceEquals(api, _session.Api))
         {
             return;
         }

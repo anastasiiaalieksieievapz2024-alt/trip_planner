@@ -102,6 +102,9 @@
         <Setter Property="Padding" Value="8,3" />
         <Setter Property="HorizontalAlignment" Value="Left" />
     </Style>
+    <Style Selector="Border.tag.my-route">
+        <Setter Property="Background" Value="{StaticResource NavigationSelected}" />
+    </Style>
     <Style Selector="Border.trip-hero">
         <Setter Property="Background" Value="#0d493b" />
         <Setter Property="CornerRadius" Value="18" />

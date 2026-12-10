@@ -11,7 +11,7 @@ using TripPlanner.Avalonia.Views;
 
 namespace TripPlanner.Avalonia.Services;
 
-internal sealed class WorkspaceDialog
+internal sealed class WorkspaceDialog : IWorkspaceDialog
 {
     private static readonly HashSet<string> Previewable = new(StringComparer.OrdinalIgnoreCase)
         { ".pdf", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".txt" };
@@ -25,11 +25,11 @@ internal sealed class WorkspaceDialog
         owner.Closed += (_, _) => ClearPreviews();
     }
 
-    public static bool CanPreview(string? name) => name is not null && Previewable.Contains(Path.GetExtension(name));
+    public bool CanPreview(string? name) => name is not null && Previewable.Contains(Path.GetExtension(name));
 
     public Task<bool> EditAsync(EditorViewModel editor)
     {
-        var window = new EditorWindow { DataContext = editor };
+        var window = new EditorWindow(editor);
         return window.ShowDialog<bool>(owner);
     }
 
@@ -78,7 +78,7 @@ internal sealed class WorkspaceDialog
         }
     }
 
-    internal void ClearPreviews()
+    public void ClearPreviews()
     {
         for (var index = _previews.Count - 1; index >= 0; index--)
         {

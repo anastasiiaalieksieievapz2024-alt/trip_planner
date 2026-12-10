@@ -13,15 +13,14 @@ public partial class EditorWindow : Window
 
     public EditorWindow() => InitializeComponent();
 
-    private void Cancel(object? sender, RoutedEventArgs args) => Close(false);
-
-    private void Submit(object? sender, RoutedEventArgs args)
+    internal EditorWindow(EditorViewModel editor) : this()
     {
-        if (DataContext is EditorViewModel editor && editor.Validate())
-        {
-            Close(true);
-        }
+        DataContext = editor;
+        editor.CloseRequested += CloseWindow;
+        Closed += (_, _) => editor.CloseRequested -= CloseWindow;
     }
+
+    private void CloseWindow(bool submitted) => Close(submitted);
 
     private async void ChooseFile(object? sender, RoutedEventArgs args)
     {

@@ -6,8 +6,13 @@
              xmlns:views="using:TripPlanner.Avalonia.Views"
              x:Class="TripPlanner.Avalonia.Views.RoutesView"
              x:DataType="vm:RoutesViewModel">
-    <Grid>
-        <Grid RowDefinitions="Auto,*" RowSpacing="14" IsVisible="{Binding !IsRouteOpen}">
+    <Grid RowDefinitions="Auto,*">
+        <StackPanel>
+            <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}"
+                         AutomationProperties.Name="Виконується операція з маршрутом" />
+            <TextBlock Classes="error" Text="{Binding ErrorMessage}" TextWrapping="Wrap" />
+        </StackPanel>
+        <Grid Grid.Row="1" RowDefinitions="Auto,*" RowSpacing="14" IsVisible="{Binding !IsRouteOpen}">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                 <TextBlock Classes="heading page-heading" Text="Маршрути" />
                 <Button Grid.Column="1" Classes="primary" Content="Створити маршрут"
@@ -26,9 +31,14 @@
                                                 <TextBlock Classes="item-title card-title" Text="{Binding Name}" />
                                                 <TextBlock Classes="muted" Text="{Binding Description}" MaxLines="2"
                                                            TextTrimming="CharacterEllipsis" />
-                                                <Border Classes="tag">
-                                                    <TextBlock Classes="record-meta badge-label" Text="{Binding Visibility}" />
-                                                </Border>
+                                                <WrapPanel>
+                                                    <Border Classes="tag my-route" IsVisible="{Binding IsPersonalRoute}" Margin="0,0,6,4">
+                                                        <TextBlock Classes="record-meta badge-label" Text="Мій маршрут" />
+                                                    </Border>
+                                                    <Border Classes="tag" Margin="0,0,0,4">
+                                                        <TextBlock Classes="record-meta badge-label" Text="{Binding Visibility}" />
+                                                    </Border>
+                                                </WrapPanel>
                                             </StackPanel>
                                             <Button Grid.Column="1" Classes="secondary compact" Content="Деталі →"
                                                     VerticalAlignment="Center"
@@ -43,18 +53,18 @@
                 </Grid>
             </Border>
         </Grid>
-        <Border Classes="panel" IsVisible="{Binding IsRouteOpen}">
+        <Border Grid.Row="1" Classes="panel" IsVisible="{Binding IsRouteOpen}">
                 <Grid RowDefinitions="Auto,*" RowSpacing="10">
                     <StackPanel Spacing="8">
                         <Button Classes="secondary compact" Content="← Маршрути" Command="{Binding ShowRoutesListCommand}" />
                         <TextBlock Classes="heading" Text="{Binding SelectedRoute?.Name}" />
                         <TextBlock Classes="muted" Text="{Binding SelectedRoute?.Description}"
                                    TextTrimming="CharacterEllipsis" MaxLines="2" />
-                        <TextBlock Classes="error" Text="{Binding ErrorMessage}" />
                         <TextBlock Classes="muted" Text="{Binding Notice}" />
                         <WrapPanel IsEnabled="{Binding !IsEditing}">
                             <Button Classes="secondary compact" Content="Редагувати маршрут" Command="{Binding EditRouteCommand}" Margin="0,0,6,4" />
-                            <Button Classes="secondary compact" Content="Копіювати" Command="{Binding CopyRouteCommand}" Margin="0,0,6,4" />
+                            <Button Classes="secondary compact" Content="Додати до моїх маршрутів"
+                                    Command="{Binding SaveToMyRoutesCommand}" Margin="0,0,6,4" />
                             <Button Classes="secondary compact" Content="Видимість" Command="{Binding ShareRouteCommand}" Margin="0,0,6,4" />
                             <Button Classes="secondary compact" Content="Посилання" Command="{Binding CopyRouteLinkCommand}" Margin="0,0,6,4" />
                             <Button Classes="secondary compact" Content="Видалити маршрут" Command="{Binding DeleteRouteCommand}" Margin="0,0,6,4" />

@@ -44,8 +44,8 @@
                 </StackPanel>
             </ScrollViewer>
             <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-                <Button Classes="secondary" Content="Скасувати" IsCancel="True" Click="Cancel" />
-                <Button Classes="primary" Content="Підтвердити" IsDefault="True" IsEnabled="{Binding CanSubmit}" Click="Submit" />
+                <Button Classes="secondary" Content="Скасувати" IsCancel="True" Command="{Binding CancelCommand}" />
+                <Button Classes="primary" Content="Підтвердити" IsDefault="True" Command="{Binding SubmitCommand}" />
             </StackPanel>
         </Grid>
     </Border>

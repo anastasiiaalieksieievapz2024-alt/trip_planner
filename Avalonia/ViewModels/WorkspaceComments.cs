@@ -7,7 +7,7 @@ namespace TripPlanner.Avalonia.ViewModels;
 
 internal static class WorkspaceComments
 {
-    internal static WorkspaceCollectionViewModel Create(TravelApi api, WorkspaceDialog dialog,
+    internal static WorkspaceCollectionViewModel Create(TravelApi api, IWorkspaceDialog dialog,
         string path, bool mayModerate)
     {
         var canAdd = api.Allows("create:comments") && api.AccountId is not null;

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using TripPlanner.Avalonia.Models;
 
 namespace TripPlanner.Avalonia.ViewModels;
@@ -13,51 +14,93 @@ public partial class RoutePointEditorViewModel(RoutePoint? point) : ViewModelBas
     public IReadOnlyList<EditorChoice> Categories { get; } = WorkspaceForms.PointTypes;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CategoryError))]
     [NotifyPropertyChangedFor(nameof(CanSave))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
     public partial EditorChoice? Category { get; set; } = WorkspaceForms.PointTypes.FirstOrDefault(
         choice => choice.Value == (point?.ApiData?.ItineraryItemTypeId ?? 4).ToString(CultureInfo.InvariantCulture));
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DescriptionError))]
+    [NotifyPropertyChangedFor(nameof(CanSave))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
     public partial string? Description { get; set; } = point?.ApiData?.Description;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanSave))]
     [NotifyPropertyChangedFor(nameof(DateError))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
     public partial string? Start { get; set; } =
         WorkspaceForms.Timestamp(point?.ApiData?.StartDateTime ?? DateTime.Today.AddHours(9));
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanSave))]
     [NotifyPropertyChangedFor(nameof(DateError))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
     public partial string? End { get; set; } =
         WorkspaceForms.Timestamp(point?.ApiData?.EndDateTime ?? DateTime.Today.AddHours(10));
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NameError))]
     [NotifyPropertyChangedFor(nameof(CanSave))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
     public partial string? Name { get; set; } = point?.Name;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AddressError))]
     [NotifyPropertyChangedFor(nameof(CanSave))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
     public partial string? Address { get; set; } = point?.Address;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanSave))]
     [NotifyPropertyChangedFor(nameof(CoordinateError))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
     public partial string? Latitude { get; set; } = point?.Latitude?.ToString(CultureInfo.CurrentCulture);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanSave))]
     [NotifyPropertyChangedFor(nameof(CoordinateError))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
     public partial string? Longitude { get; set; } = point?.Longitude?.ToString(CultureInfo.CurrentCulture);
+
+    public string? NameError => Name?.Trim().Length switch
+    {
+        null or 0 => "Вкажіть назву точки.",
+        > 200 => "Назва має містити до 200 символів.",
+        _ => null,
+    };
+    public string? AddressError => Address?.Trim().Length > 400 ? "Адреса має містити до 400 символів." : null;
+    public string? DescriptionError => Description?.Trim().Length > 2000 ? "Опис має містити до 2000 символів." : null;
+    public string? CategoryError => Category is null ? "Виберіть категорію точки." : null;
 
     public string? CoordinateError => CoordinatesAreValid()
         ? null
         : "Вкажіть обидві координати. Широта від −90 до 90, довгота від −180 до 180.";
 
-    public string? DateError => DatesAreValid() ? null : "Вкажіть початок і завершення у форматі РРРР-ММ-ДД ГГ:ХХ.";
+    public string? DateError => (ReadStart(), ReadEnd()) switch
+    {
+        (DateTime start, DateTime end) when end < start => "Завершення має бути не раніше початку.",
+        (DateTime, DateTime) => null,
+        _ => "Вкажіть початок і завершення у форматі РРРР-ММ-ДД ГГ:ХХ.",
+    };
 
-    public bool CanSave => Name?.Trim().Length is > 0 and <= 200
-        && (Address?.Trim().Length ?? 0) <= 400 && CoordinatesAreValid() && DatesAreValid() && Category is not null;
+    public bool CanSave => NameError is null && AddressError is null && DescriptionError is null
+        && DateError is null && CoordinateError is null && CategoryError is null;
+
+    internal event Action<RoutePoint?>? CloseRequested;
+
+    [RelayCommand(CanExecute = nameof(CanSave))]
+    private void Save()
+    {
+        if (CreateResult() is { } pointToSave)
+        {
+            CloseRequested?.Invoke(pointToSave);
+        }
+    }
+
+    [RelayCommand]
+    private void Cancel() => CloseRequested?.Invoke(null);
 
     public RoutePoint? CreateResult()
     {
@@ -77,7 +120,6 @@ public partial class RoutePointEditorViewModel(RoutePoint? point) : ViewModelBas
         };
     }
 
-    private bool DatesAreValid() => ReadStart() is { } start && ReadEnd() is { } end && end >= start;
     private DateTime? ReadStart() => ReadTime(Start, point?.ApiData?.StartDateTime);
     private DateTime? ReadEnd() => ReadTime(End, point?.ApiData?.EndDateTime);
 

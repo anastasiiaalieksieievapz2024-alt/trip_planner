@@ -11,7 +11,7 @@ using static TripPlanner.Avalonia.ViewModels.EditorViewModel;
 
 namespace TripPlanner.Avalonia.ViewModels;
 
-internal sealed class TripCollections(TravelApi api, WorkspaceDialog dialog, ApiTrip trip)
+internal sealed class TripCollections(TravelApi api, IWorkspaceDialog dialog, ApiTrip trip)
 {
     internal WorkspaceCollectionViewModel Members() =>
         WorkspaceCollectionViewModel.Create("Учасники", dialog, async () =>
@@ -28,7 +28,7 @@ internal sealed class TripCollections(TravelApi api, WorkspaceDialog dialog, Api
                 string.Join(" · ", new[] { document.Category, document.Required ? "Обов’язковий" : "Необов’язковий",
                     document.Ready ? "Готовий" : "Потрібно підготувати", WorkspaceForms.Day(document.ExpiresOn), document.FileName }
                     .Where(value => !string.IsNullOrWhiteSpace(value))),
-                document, true, true, document.FileName is not null, WorkspaceDialog.CanPreview(document.FileName))).ToArray(),
+                document, true, true, document.FileName is not null, dialog.CanPreview(document.FileName))).ToArray(),
             true, EditDocumentAsync, row => api.DeleteDocumentAsync(trip.TripId, ((ApiDocument)row.Data).Id),
             row =>
             {
@@ -57,7 +57,7 @@ internal sealed class TripCollections(TravelApi api, WorkspaceDialog dialog, Api
                     $"{booking.Provider} · {booking.BookingNumber}",
                     $"{item.Title} · {BookingStatus(booking.Status)} · {booking.Price:G} {booking.Currency}",
                     new BookingContext(item.ApiData, booking), true, true, booking.FileName is not null,
-                    WorkspaceDialog.CanPreview(booking.FileName)))).ToArray();
+                    dialog.CanPreview(booking.FileName)))).ToArray();
         }, true, async row =>
         {
             var available = events().Select(item => item.ApiData)
