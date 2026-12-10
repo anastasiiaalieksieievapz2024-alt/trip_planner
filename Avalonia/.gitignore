@@ -1,0 +1,6 @@
+# .NET build output
+bin/
+obj/
+
+# Local launch configuration
+/Properties/launchSettings.json

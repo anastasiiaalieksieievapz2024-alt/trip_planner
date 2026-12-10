@@ -1,0 +1,52 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:TripPlanner.Avalonia.ViewModels"
+        x:Class="TripPlanner.Avalonia.Views.EditorWindow"
+        x:DataType="vm:EditorViewModel" Classes="workspace"
+        Width="540" MinHeight="230" MaxHeight="720" SizeToContent="Height"
+        Title="{Binding Title}" WindowStartupLocation="CenterOwner">
+    <Border Classes="panel" Margin="14">
+        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
+            <TextBlock Classes="heading" Text="{Binding Title}" />
+            <ScrollViewer Grid.Row="1" MaxHeight="500">
+                <StackPanel Spacing="8">
+                    <TextBlock Classes="muted" Text="{Binding Message}" />
+                    <ItemsControl ItemsSource="{Binding Fields}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:EditorField">
+                                <StackPanel Margin="0,0,0,9" Spacing="4">
+                                    <TextBlock Classes="item-title" Text="{Binding Label}" />
+                                    <TextBox Classes="form-field" IsVisible="{Binding IsText}"
+                                             AcceptsReturn="{Binding IsMultiline}" TextWrapping="Wrap"
+                                             AutomationProperties.Name="{Binding Label}"
+                                             Text="{Binding Value, Mode=TwoWay}" MaxLength="{Binding MaxLength}" />
+                                    <ComboBox IsVisible="{Binding HasOptions}" HorizontalAlignment="Stretch"
+                                              AutomationProperties.Name="{Binding Label}"
+                                              ItemsSource="{Binding Options}" SelectedItem="{Binding SelectedOption, Mode=TwoWay}">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:EditorChoice">
+                                                <TextBlock Text="{Binding Label}" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                    <StackPanel IsVisible="{Binding IsFile}" Spacing="5">
+                                        <TextBlock Classes="muted" Text="{Binding Value, TargetNullValue='Файл не вибрано'}" />
+                                        <WrapPanel>
+                                            <Button Classes="secondary compact" Content="Вибрати файл" Click="ChooseFile" Margin="0,0,6,0" />
+                                            <Button Classes="secondary compact" Content="Прибрати файл" Click="RemoveFile" />
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Classes="error" Text="{Binding Error}" />
+                </StackPanel>
+            </ScrollViewer>
+            <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                <Button Classes="secondary" Content="Скасувати" IsCancel="True" Command="{Binding CancelCommand}" />
+                <Button Classes="primary" Content="Підтвердити" IsDefault="True" Command="{Binding SubmitCommand}" />
+            </StackPanel>
+        </Grid>
+    </Border>
+</Window>

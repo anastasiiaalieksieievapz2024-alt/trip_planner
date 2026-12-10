@@ -1,0 +1,83 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:TripPlanner.Avalonia.ViewModels"
+             xmlns:models="using:TripPlanner.Avalonia.Models"
+             xmlns:controls="using:TripPlanner.Avalonia.Controls"
+             xmlns:views="using:TripPlanner.Avalonia.Views"
+             xmlns:converters="using:TripPlanner.Avalonia.Converters"
+             x:Class="TripPlanner.Avalonia.Views.TripsView"
+             x:DataType="vm:TripsViewModel">
+    <UserControl.Resources>
+        <converters:TripCoverConverter x:Key="TripCover" />
+    </UserControl.Resources>
+    <Grid>
+      <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="14" IsVisible="{Binding !IsTripOpen}">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <TextBlock Classes="heading page-heading" Text="Мої подорожі" />
+            <WrapPanel Grid.Column="1" VerticalAlignment="Center">
+                <Button Classes="secondary" Content="Імпорт демоподорожей" Command="{Binding ImportTripsCommand}" Margin="0,0,8,4" />
+                <Button Classes="primary" Content="Створити подорож" Command="{Binding CreateTripCommand}" Margin="0,0,0,4" />
+            </WrapPanel>
+        </Grid>
+        <Border Grid.Row="1" Classes="panel" Padding="10">
+            <WrapPanel>
+                <TextBox Classes="form-field" PlaceholderText="Назва або напрямок" AutomationProperties.Name="Пошук подорожі"
+                         Text="{Binding Search, Mode=TwoWay}" Width="175" Margin="0,0,8,4" />
+                <ComboBox PlaceholderText="Усі статуси" AutomationProperties.Name="Статус"
+                          ItemsSource="{Binding StatusOptions}" SelectedItem="{Binding StatusFilter, Mode=TwoWay}" Margin="0,0,8,4">
+                    <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:EditorChoice"><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+                </ComboBox>
+                <ComboBox PlaceholderText="Усі типи" AutomationProperties.Name="Тип"
+                          ItemsSource="{Binding TypeOptions}" SelectedItem="{Binding TypeFilter, Mode=TwoWay}" Margin="0,0,8,4">
+                    <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:EditorChoice"><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+                </ComboBox>
+                <ComboBox PlaceholderText="За датою початку" AutomationProperties.Name="Сортування"
+                          ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SortOrder, Mode=TwoWay}" Margin="0,0,8,4">
+                    <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:EditorChoice"><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+                </ComboBox>
+                <Button Classes="secondary compact" Content="Скинути" Command="{Binding ClearFiltersCommand}" Margin="0,0,0,4" />
+            </WrapPanel>
+        </Border>
+        <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl ItemsSource="{Binding Trips}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><controls:ResponsiveCardsPanel MinimumCardWidth="235" Gap="16" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="models:Trip">
+                        <Border Classes="map-panel">
+                            <Grid RowDefinitions="152,*,Auto">
+                                <Image Stretch="UniformToFill" Source="{Binding CoverPath, Converter={StaticResource TripCover}}" />
+                                <Border Classes="tag" VerticalAlignment="Top" Margin="10">
+                                    <TextBlock Classes="record-meta badge-label" Text="{Binding StatusLabel}" />
+                                </Border>
+                                <StackPanel Grid.Row="1" Margin="14,12" Spacing="6">
+                                    <TextBlock Classes="item-title card-title" Text="{Binding Name}"
+                                               MaxLines="2" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Classes="muted" Text="{Binding Destination}" />
+                                    <TextBlock Classes="muted record-meta" Text="{Binding Period}" />
+                                    <TextBlock Classes="muted record-meta" Text="{Binding TravelSummary}"
+                                               MaxLines="2" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                                <Border Grid.Row="2" Classes="card-footer">
+                                    <Button Classes="secondary compact" Content="Деталі →"
+                                            Command="{Binding $parent[views:TripsView].((vm:TripsViewModel)DataContext).OpenTripCommand}"
+                                            CommandParameter="{Binding}" />
+                                </Border>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+        <WrapPanel Grid.Row="3">
+            <Button Classes="secondary compact" Content="←" AutomationProperties.Name="Попередня сторінка"
+                    Command="{Binding PreviousPageCommand}" />
+            <TextBlock Classes="muted record-meta" Text="{Binding PageLabel}" VerticalAlignment="Center" Margin="8,0" />
+            <Button Classes="secondary compact" Content="→" AutomationProperties.Name="Наступна сторінка"
+                    Command="{Binding NextPageCommand}" />
+        </WrapPanel>
+      </Grid>
+      <views:TripDetailsView IsVisible="{Binding IsTripOpen}" />
+    </Grid>
+</UserControl>

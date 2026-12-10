@@ -1,0 +1,118 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:TripPlanner.Avalonia.ViewModels"
+             xmlns:models="using:TripPlanner.Avalonia.Models"
+             xmlns:controls="using:TripPlanner.Avalonia.Controls"
+             xmlns:views="using:TripPlanner.Avalonia.Views"
+             x:Class="TripPlanner.Avalonia.Views.RoutesView"
+             x:DataType="vm:RoutesViewModel">
+    <Grid RowDefinitions="Auto,*">
+        <StackPanel>
+            <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}"
+                         AutomationProperties.Name="Виконується операція з маршрутом" />
+            <TextBlock Classes="error" Text="{Binding ErrorMessage}" TextWrapping="Wrap" />
+        </StackPanel>
+        <Grid Grid.Row="1" RowDefinitions="Auto,*" RowSpacing="14" IsVisible="{Binding !IsRouteOpen}">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                <TextBlock Classes="heading page-heading" Text="Маршрути" />
+                <Button Grid.Column="1" Classes="primary" Content="Створити маршрут"
+                        Command="{Binding CreateRouteCommand}" VerticalAlignment="Center" />
+            </Grid>
+            <Border Grid.Row="1" Classes="panel">
+                <Grid RowDefinitions="Auto,*" RowSpacing="10">
+                    <TextBlock Classes="section-title" Text="Доступні маршрути" />
+                    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl ItemsSource="{Binding Routes}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="models:TravelRoute">
+                                    <Border Classes="panel" Margin="0,0,0,8">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                            <StackPanel Spacing="6">
+                                                <TextBlock Classes="item-title card-title" Text="{Binding Name}" />
+                                                <TextBlock Classes="muted" Text="{Binding Description}" MaxLines="2"
+                                                           TextTrimming="CharacterEllipsis" />
+                                                <WrapPanel>
+                                                    <Border Classes="tag my-route" IsVisible="{Binding IsPersonalRoute}" Margin="0,0,6,4">
+                                                        <TextBlock Classes="record-meta badge-label" Text="Мій маршрут" />
+                                                    </Border>
+                                                    <Border Classes="tag" Margin="0,0,0,4">
+                                                        <TextBlock Classes="record-meta badge-label" Text="{Binding Visibility}" />
+                                                    </Border>
+                                                </WrapPanel>
+                                            </StackPanel>
+                                            <Button Grid.Column="1" Classes="secondary compact" Content="Деталі →"
+                                                    VerticalAlignment="Center"
+                                                    Command="{Binding $parent[views:RoutesView].((vm:RoutesViewModel)DataContext).OpenRouteCommand}"
+                                                    CommandParameter="{Binding}" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
+        <Border Grid.Row="1" Classes="panel" IsVisible="{Binding IsRouteOpen}">
+                <Grid RowDefinitions="Auto,*" RowSpacing="10">
+                    <StackPanel Spacing="8">
+                        <Button Classes="secondary compact" Content="← Маршрути" Command="{Binding ShowRoutesListCommand}" />
+                        <TextBlock Classes="heading" Text="{Binding SelectedRoute?.Name}" />
+                        <TextBlock Classes="muted" Text="{Binding SelectedRoute?.Description}"
+                                   TextTrimming="CharacterEllipsis" MaxLines="2" />
+                        <TextBlock Classes="muted" Text="{Binding Notice}" />
+                        <WrapPanel IsEnabled="{Binding !IsEditing}">
+                            <Button Classes="secondary compact" Content="Редагувати маршрут" Command="{Binding EditRouteCommand}" Margin="0,0,6,4" />
+                            <Button Classes="secondary compact" Content="Додати до моїх маршрутів"
+                                    Command="{Binding SaveToMyRoutesCommand}" Margin="0,0,6,4" />
+                            <Button Classes="secondary compact" Content="Видимість" Command="{Binding ShareRouteCommand}" Margin="0,0,6,4" />
+                            <Button Classes="secondary compact" Content="Посилання" Command="{Binding CopyRouteLinkCommand}" Margin="0,0,6,4" />
+                            <Button Classes="secondary compact" Content="Видалити маршрут" Command="{Binding DeleteRouteCommand}" Margin="0,0,6,4" />
+                            <Button Classes="secondary compact" Content="До подорожі" Command="{Binding OpenTripCommand}" Margin="0,0,0,4" />
+                        </WrapPanel>
+                    </StackPanel>
+                    <TabControl Grid.Row="1" SelectedIndex="{Binding RouteTab, Mode=TwoWay}">
+                        <TabItem Classes="detail-tab" Header="Точки маршруту" AutomationProperties.Name="Точки маршруту">
+                            <Grid RowDefinitions="Auto,*" RowSpacing="8" Margin="0,10,0,0">
+                                <WrapPanel>
+                                    <Button Classes="primary" Content="Додати точку"
+                                            Command="{Binding AddPointCommand}" Margin="0,0,8,4" />
+                                    <Button Classes="secondary" Content="Редагувати точку"
+                                            Command="{Binding EditPointCommand}" Margin="0,0,8,4" />
+                                    <Button Classes="secondary" Content="Видалити точку"
+                                            Command="{Binding DeletePointCommand}" Margin="0,0,0,4" />
+                                </WrapPanel>
+                                <ListBox Grid.Row="1" Classes="records" ItemsSource="{Binding SelectedRoute?.Points}"
+                                         SelectedItem="{Binding SelectedPoint, Mode=TwoWay}">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="models:RoutePoint">
+                                            <StackPanel Spacing="4">
+                                                <TextBlock Classes="item-title" Text="{Binding Name}" />
+                                                <TextBlock Classes="muted" Text="{Binding Address}" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </Grid>
+                        </TabItem>
+                        <TabItem Classes="detail-tab" Header="Карта" AutomationProperties.Name="Карта">
+                            <controls:RouteMap Points="{Binding SelectedRoute?.Points}"
+                                               SelectedLocation="{Binding SelectedPoint, Mode=TwoWay}" Margin="0,10,0,0" />
+                        </TabItem>
+                        <TabItem Classes="detail-tab" Header="Коментарі" AutomationProperties.Name="Коментарі">
+                            <controls:WorkspaceCollectionView DataContext="{Binding RouteComments}" Margin="0,10,0,0" />
+                        </TabItem>
+                        <TabItem Classes="detail-tab" Header="Коментарі до точки" AutomationProperties.Name="Коментарі до точки">
+                            <Grid Margin="0,10,0,0">
+                                <TextBlock Classes="muted" Text="Виберіть точку на вкладці «Точки маршруту»."
+                                           IsVisible="{Binding !HasPointComments}" />
+                                <Border IsVisible="{Binding HasPointComments}">
+                                    <controls:WorkspaceCollectionView DataContext="{Binding PointComments}" />
+                                </Border>
+                            </Grid>
+                        </TabItem>
+                    </TabControl>
+                </Grid>
+        </Border>
+    </Grid>
+</UserControl>
